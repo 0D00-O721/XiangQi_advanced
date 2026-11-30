@@ -17,12 +17,41 @@ import java.io.IOException;
 
 public class DSplayer {
     private static Board board;
-    private static String walk = "void";
+    private static int fromRow = 0;
+    private static int fromCol = 0;
+    private static int toRow = 0;
+    private static int toCol = 0;
+    private static Piece DSate = null;
+    private static Piece piece = null;
     private static final String userPath = System.getProperty("user.home");
     private static final Path DSpath = Path.of(userPath + "/XiangQi_advanced/saves/DS_config.txt");
 
     public DSplayer(Board board) {
         this.board = board;
+    }
+
+    public static Piece getPiece() {
+        return piece;
+    }
+
+    public static Piece getDSate() {
+        return DSate;
+    }
+
+    public static int getToCol() {
+        return toCol;
+    }
+
+    public static int getToRow() {
+        return toRow;
+    }
+
+    public static int getFromCol() {
+        return fromCol;
+    }
+
+    public static int getFromRow() {
+        return fromRow;
     }
 
     public void setAPIkey(String key) {
@@ -100,77 +129,127 @@ public class DSplayer {
         return showBoard.toString();
     }
 
+    private int getMove(String resbody) {
+        //匹配寻找正文内容
+        String mod = "\"content\":\"";
+        int ans = 0;
+        for (int i = 12; i <= 50000; i++) {
+            int lth = mod.length();
+            boolean isMod = true;
+            for (int j = 0; j < lth; j++) {
+                if (resbody.charAt(i - j) != mod.charAt(lth - j - 1)) {
+                    isMod = false;
+                    break;
+                }
+            }
+            if (isMod) {
+                for (int k = 1; k <= 4; k++) ans = (ans + (resbody.charAt(i + k) - '0')) * 10;
+                System.out.println(ans);
+                return ans;
+            }
+        }
+        return -1;
+    }
+
+    //info: DSgo函数：让deepseekAI进行思考然后给出走法。
+    //      注意：该方法会自动合法移动棋盘，外部只需要读取数据并播放移动动画即可。
+    //      会根据是否移动返回int值：
+    //      -2:三次请求均异常; -1:未设置APIkey; 0:正常行动; 2:DS把人绝杀; 3:DS把人困毙
+
     public int DSgo(boolean isRed) {
         URI uri = URI.create("https://api.deepseek.com/chat/completions");
         String APIkey = getAPIkey();
         if (APIkey.equals("void")) return -1;
         String showBoard = getBoard();
         String character = getCharacter();
-        String content = "现在你是" +
-                character +
-                "\n**你需要依据我给你的棋盘来告诉我下一步怎么走。\n棋盘如下(10行9列)：\n" +
-                showBoard +
-                "\n\n现在你是" +
-                (isRed ? "红方" : "黑方") +
-                "\n你只能回答四个数字abcd,代表把a行b列的棋子移动到c行d列。\n**特别注意：不需要过多思考！确保你的思考不超过2000token！时刻注意！如果你思考过多，请立即停下并输出你认为还不错的一步。不要有其它额外输出";
+        String warning = "";
 
-        //转化为兼容提示词
-        String safeContext = content.replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\r", "\\n")
-                .replace("\n", "\\n")
-                .replace("\r\n", "\\n")
-                .replace("\t", "\\t");
-
-        //创建请求正文
-        String bodyJson = String.format("""
-                {
-                  "model": "deepseek-chat",
-                  "messages": [
-                    {"role": "user", "content": "%s"}
-                  ],
-                  "max_tokens": 3000,
-                  "reasoning_effort": "low"
-                }
-                """, safeContext);
-
-        System.out.printf("发送请求中……\n");
-        //创建完整请求
-        HttpRequest request = HttpRequest.newBuilder()
-                .uri(uri)
-                .header("Content-Type", "application/json")
-                .header("Authorization", String.format("Bearer %s", getAPIkey()))
-                .POST(HttpRequest.BodyPublishers.ofString(bodyJson))
-                .build();
-        //发送请求
-        HttpClient client = HttpClient.newHttpClient();
-        //接收回复
-        try {
-            HttpResponse<String> DSresponse = client.send(request, HttpResponse.BodyHandlers.ofString());
-            String resbody = DSresponse.body();
-            System.out.println("服务器返回的内容: " + resbody);
-            //匹配寻找正文内容
-            String mod = "\"content\":\"";
-            for (int i = 12; i > 0; i++) {
-                int lth = mod.length();
-                boolean isMod = true;
-                for (int j = 0; j < lth; j++) {
-                    if (resbody.charAt(i - j) != mod.charAt(lth - j - 1)) {
-                        isMod = false;
-                        break;
+        //循环发送请求以应对失败问题，最多发送3次.
+        for (int k = 1; k <= 3; k++) {
+            String content = "现在你是" +
+                    character +
+                    "\n**你需要依据我给你的棋盘来告诉我下一步怎么走。\n棋盘如下(10行9列)：\n" +
+                    showBoard +
+                    "\n\n现在你是" +
+                    (isRed ? "红方" : "黑方") +
+                    "\n你只能回答四个数字abcd,代表把a行b列的棋子移动到c行d列。\n**特别注意：不需要过多思考！简化思考！如果你思考过多，请立即停下并输出你认为还不错的一步。不要有其它额外输出\n" +
+                    warning;
+            //转化为兼容提示词
+            String safeContext = content.replace("\\", "\\\\")
+                    .replace("\"", "\\\"")
+                    .replace("\r", "\\n")
+                    .replace("\n", "\\n")
+                    .replace("\r\n", "\\n")
+                    .replace("\t", "\\t");
+            //创建请求正文
+            String bodyJson = String.format("""
+                    {
+                      "model": "deepseek-chat",
+                      "messages": [
+                        {"role": "user", "content": "%s"}
+                      ],
+                      "max_tokens": 5000,
+                      "reasoning_effort": "low"
                     }
+                    """, safeContext);
+
+            System.out.printf("发送请求中(%d)……\n", k);
+
+            //创建完整请求
+            HttpRequest request = HttpRequest.newBuilder()
+                    .uri(uri)
+                    .header("Content-Type", "application/json")
+                    .header("Authorization", String.format("Bearer %s", getAPIkey()))
+                    .POST(HttpRequest.BodyPublishers.ofString(bodyJson))
+                    .build();
+            //发送请求
+            HttpClient client = HttpClient.newHttpClient();
+
+            //接收回复
+            try {
+                HttpResponse<String> DSresponse = client.send(request, HttpResponse.BodyHandlers.ofString());
+                String resbody = DSresponse.body();
+                System.out.printf("服务器返回的内容(%d): %s\n", k, resbody);
+                //提取走法
+                int DSmove = getMove(resbody);
+                //判断是否是合法答案
+                if (DSmove > 0 && DSmove / 100000 == 0) {
+                    DSmove /= 10;
+                    int tc = DSmove % 10 - 1;
+                    DSmove /= 10;
+                    int tr = DSmove % 10 - 1;
+                    DSmove /= 10;
+                    int fc = DSmove % 10 - 1;
+                    DSmove /= 10;
+                    int fr = DSmove % 10 - 1;
+
+                    //保存为类变量以便外部调用
+                    fromRow = fr;
+                    toRow = tr;
+                    fromCol = fc;
+                    toCol = tc;
+                    DSate = board.getPieceAt(tr, tc);
+                    piece = board.getPieceAt(fr, fc);
+
+                    int move = board.tryMove(fr, fc, tr, tc);
+                    if (move > 0) {
+                        warning = "注意：你上次回答相同的问题的时候走出了非法棋子，请检查将军、飞将、移动起点终点是否正常等";
+                    } else if (move == -2) {
+                        return 2;
+                    } else if (move == -3) {
+                        return 3;
+                    } else {
+                        return 0;
+                    }
+                } else {
+                    warning = "注意：你上次回答相同的问题的时候思考过久。现在你只需要简单判断，凭象棋感觉下一步棋便可。";
                 }
-                if (isMod) {
-                    int ans = 0;
-                    for (int k = 1; k <= 4; k++) ans = (ans + (resbody.charAt(i + k) - '0')) * 10;
-                    return ans;
-                }
+            } catch (IOException e) {
+                warning = "";
+            } catch (InterruptedException e) {
+                warning = "";
             }
-        } catch (IOException e) {
-            return 0;
-        } catch (InterruptedException e) {
-            return 0;
         }
-        return 0;
+        return -2;
     }
 }
