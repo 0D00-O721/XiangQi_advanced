@@ -7,6 +7,7 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
+import java.security.spec.DSAParameterSpec;
 import java.util.List;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -18,7 +19,7 @@ public class DSplayer {
     private static Board board;
     private static String walk = "void";
     private static final String userPath = System.getProperty("user.home");
-    private static final Path DSpath = Path.of(userPath + "/XiangQi_advanced/saves/DS_config.md");
+    private static final Path DSpath = Path.of(userPath + "/XiangQi_advanced/saves/DS_config.txt");
 
     public DSplayer(Board board) {
         this.board = board;
@@ -31,7 +32,7 @@ public class DSplayer {
             if (!Files.exists(dirPath)) Files.createDirectories(dirPath);
             //判断配置文件在不在
             if (!Files.exists(DSpath)) {
-                List<String> lines = List.of("API_key:", key);
+                List<String> lines = List.of("API_key:", key, "Character", " ");
                 Files.write(DSpath, lines);
             } else {
                 List<String> DSconfig = Files.readAllLines(DSpath);
@@ -49,6 +50,37 @@ public class DSplayer {
             return DSconfig.get(1);
         } catch (IOException e) {
             return "void";
+        }
+    }
+
+    public void setCharacter(String character) {
+        try {
+            if (Files.exists(DSpath)) {
+                //如果存在就提取然后更改
+                List<String> DSconfig = Files.readAllLines(DSpath);
+                DSconfig.set(3, character);
+                Files.write(DSpath, DSconfig);
+            } else {
+                //如果不存在就创建
+                List<String> lines = List.of("API_key:", " ", "Character", character);
+                Files.write(DSpath, lines);
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
+        }
+    }
+
+    private String getCharacter() {
+        try {
+            if (Files.exists(DSpath)) {
+                //存在就读取
+                List<String> DSconfig = Files.readAllLines(DSpath);
+                return DSconfig.get(3);
+            } else {
+                return "你是一个象棋AI，负责读取局面、简单思考并输出走法。";
+            }
+        } catch (IOException e) {
+            throw new RuntimeException(e);
         }
     }
 
@@ -73,14 +105,14 @@ public class DSplayer {
         String APIkey = getAPIkey();
         if (APIkey.equals("void")) return -1;
         String showBoard = getBoard();
-        String character = "一名中国象棋大师，以闪电般的速度夺取对局胜利";
+        String character = getCharacter();
         String content = "现在你是" +
                 character +
                 "\n**你需要依据我给你的棋盘来告诉我下一步怎么走。\n棋盘如下(10行9列)：\n" +
                 showBoard +
                 "\n\n现在你是" +
                 (isRed ? "红方" : "黑方") +
-                "\n你只能回答四个数字abcd,代表把a行b列的棋子移动到c行d列。\n**特别注意：不需要过多思考！如果你思考过多，请立即停下并输出你认为还不错的一步。不要有其它额外输出";
+                "\n你只能回答四个数字abcd,代表把a行b列的棋子移动到c行d列。\n**特别注意：不需要过多思考！确保你的思考不超过2000token！时刻注意！如果你思考过多，请立即停下并输出你认为还不错的一步。不要有其它额外输出";
 
         //转化为兼容提示词
         String safeContext = content.replace("\\", "\\\\")
