@@ -7,6 +7,7 @@ import edu.sustech.xiangqi.view.BoardPanel;
 import edu.sustech.xiangqi.view.ModernUI;
 import edu.sustech.xiangqi.search.Searcher;
 import edu.sustech.xiangqi.agent.DSplayer;
+
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.Point;
@@ -135,12 +136,23 @@ public class ChessController extends MouseAdapter {
 
     private void moveAgent() {
         thinking = true;
-        bp.setThinking(true);
         bp.tip("正在请求 DeepSeek…");
-        new SwingWorker<Integer, Void>() {
+        new SwingWorker<Void, Void>() {
+            int dsmove = 0;
+
             @Override
-            protected Integer doInBackground() {
-                return dsplayer.DSgo(false);
+            protected Void doInBackground() {
+                try {
+                    Thread.sleep(190);
+                } catch (Exception e) {
+                }
+                bp.setThinking(true);
+                try {
+                    Thread.sleep(20);
+                } catch (Exception e) {
+                }
+                dsmove = dsplayer.DSgo(false);
+                return null;
             }
 
             @Override
@@ -148,36 +160,29 @@ public class ChessController extends MouseAdapter {
                 thinking = false;
                 bp.setThinking(false);
                 try {
-                    int result = get();
-                    if (result == -1) {
-                        ModernUI.message(bp, "DeepSeek 配置", dsplayer.getLastError(), true);
+                    if (dsmove == -1) {
+                        ModernUI.message(bp, "DeepSeek 配置", "APIkey异常，请重新设置APIkey后再请求", true);
                         return;
                     }
-                    if (result == -2) {
-                        ModernUI.message(bp, "DeepSeek 请求失败", dsplayer.getLastError(), true);
+                    if (dsmove == -2) {
+                        ModernUI.message(bp, "DeepSeek 请求失败", "请求超时，请重新请求", true);
                         return;
                     }
-                    int fr = dsplayer.getFromRow(), fc = dsplayer.getFromCol();
-                    int tr = dsplayer.getToRow(), tc = dsplayer.getToCol();
-                    Piece eat = b.getPieceAt(tr, tc);
-                    Piece moved = b.getPieceAt(fr, fc);
-                    int move = b.tryMove(fr, fc, tr, tc);
-                    if (move > 0) {
-                        bp.tip("DeepSeek 返回的走法已失效，可重试");
-                        return;
-                    }
-                    recordMove(moved, eat, fr, fc, tr, tc);
+                    int fr = DSplayer.getFromRow(), fc = DSplayer.getFromCol();
+                    int tr = DSplayer.getToRow(), tc = DSplayer.getToCol();
+                    Piece eat = DSplayer.getDSate();
+                    recordMove(DSplayer.getPiece(), eat, fr, fc, tr, tc);
                     if (eat != null) {
                         rule60 = 0;
                         ateCnt++;
                     } else rule60++;
                     bp.state();
-                    bp.moveAnim(b.getPieceAt(tr, tc), eat, fr, fc, tr, tc);
-                    if (move == -2) bp.end(2, "绝杀");
-                    else if (move == -3) bp.end(2, "困毙");
+                    bp.moveAnim(DSplayer.getPiece(), eat, fr, fc, tr, tc);
+                    if (dsmove == 2) bp.end(2, "绝杀");
+                    else if (dsmove == 3) bp.end(2, "困毙");
                     searcher.output(rule60);
                 } catch (Exception e) {
-                    ModernUI.message(bp, "DeepSeek 请求失败", dsplayer.getLastError(), true);
+                    ModernUI.message(bp, "DeepSeek 请求失败", "出错了，请尝试重新请求", true);
                 }
             }
         }.execute();
@@ -295,11 +300,17 @@ public class ChessController extends MouseAdapter {
         }
     }
 
-    public void setOnMove(Consumer<String> r) { moveAct = r; }
+    public void setOnMove(Consumer<String> r) {
+        moveAct = r;
+    }
 
-    public void setOnClearMoves(Runnable r) { clearMovesAct = r; }
+    public void setOnClearMoves(Runnable r) {
+        clearMovesAct = r;
+    }
 
-    public void setOnLoadedMoves(Runnable r) { loadedMovesAct = r; }
+    public void setOnLoadedMoves(Runnable r) {
+        loadedMovesAct = r;
+    }
 
     private void recordMove(Piece moved, Piece captured, int fr, int fc, int tr, int tc) {
         if (moveAct == null || moved == null) return;
