@@ -256,7 +256,7 @@ public class ChessController extends MouseAdapter {
     public void save(String user) {
         if (user == null) return;
         try {
-            AccountStore.save(user, b);
+            AccountStore.save(user, b, rule60, ateCnt);
             JOptionPane.showMessageDialog(bp, "棋局已保存", "存档", JOptionPane.INFORMATION_MESSAGE);
         } catch (Exception e) {
             JOptionPane.showMessageDialog(bp, "存档失败：" + e.getMessage(), "存档", JOptionPane.ERROR_MESSAGE);
@@ -266,15 +266,16 @@ public class ChessController extends MouseAdapter {
     public void load(String user) {
         if (user == null || thinking) return;
         try {
-            Board saved = AccountStore.load(user);
+            AccountStore.GameSave save = AccountStore.load(user);
+            Board saved = save.board;
             for (int r = 0; r < Board.ROWS; r++)
                 for (int c = 0; c < Board.COLS; c++) b.setPieces(r, c, saved.getPieceAt(r, c));
             b.Redturn = saved.Redturn;
             r0 = -1;
             c0 = -1;
-            rule60 = 0;
-            ateCnt = 0;
-            searcher.output(0);
+            rule60 = save.rule60;
+            ateCnt = save.ateCnt;
+            searcher.output(rule60);
             bp.resetState();
             bp.state();
             bp.repaint();

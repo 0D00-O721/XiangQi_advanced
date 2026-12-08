@@ -5,6 +5,8 @@ import edu.sustech.xiangqi.model.*;
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
 import java.nio.file.*;
+import java.nio.charset.StandardCharsets;
+import java.security.MessageDigest;
 import java.security.SecureRandom;
 import java.util.*;
 
@@ -67,29 +69,110 @@ public class AccountStore {
         return Base64.getEncoder().encodeToString(out);
     }
 
-    public static void save(String name, Board board) throws Exception {
+    public static class GameSave {
+        public Board board;
+        public int rule60;
+        public int ateCnt;
+    }
+
+    public static void save(String name, Board board, int rule60, int ateCnt) throws Exception {
+        name = safeName(name);
+        requireAccount(name);
+        if (rule60 < 0 || rule60 > 120 || ateCnt < 0 || ateCnt > 30) throw new Exception("对局数据无效");
         Files.createDirectories(DIR);
         List<String> rows = new ArrayList<>();
-        rows.add("XQ1|" + (board.Redturn ? "R" : "B"));
+        String turn = board.Redturn ? "R" : "B";
         for (int r = 0; r < Board.ROWS; r++) {
             StringBuilder line = new StringBuilder();
             for (int c = 0; c < Board.COLS; c++) line.append(code(board.getPieceAt(r, c)));
             rows.add(line.toString());
         }
-        Files.write(DIR.resolve("game_" + name.toLowerCase(Locale.ROOT) + ".xq"), rows);
+        String body = turn + "\n" + rule60 + "\n" + ateCnt + "\n" + String.join("\n", rows);
+        String data = "XQ3|" + turn + "|" + rule60 + "|" + ateCnt + "|" + digest(body) + "\n" + String.join("\n", rows) + "\n";
+        Path target = DIR.resolve("game_" + name.toLowerCase(Locale.ROOT) + ".xq");
+        Path temp = DIR.resolve("game_" + name.toLowerCase(Locale.ROOT) + ".tmp");
+        try {
+            Files.writeString(temp, data, StandardCharsets.US_ASCII, StandardOpenOption.CREATE, StandardOpenOption.TRUNCATE_EXISTING, StandardOpenOption.WRITE);
+            try {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } catch (AtomicMoveNotSupportedException e) {
+                Files.move(temp, target, StandardCopyOption.REPLACE_EXISTING);
+            }
+        } finally {
+            Files.deleteIfExists(temp);
+        }
     }
 
-    public static Board load(String name) throws Exception {
-        List<String> rows = Files.readAllLines(DIR.resolve("game_" + name.toLowerCase(Locale.ROOT) + ".xq"));
-        if (rows.size() != 11 || !rows.get(0).matches("XQ1\\|[RB]")) throw new Exception("存档格式无效");
+    public static GameSave load(String name) throws Exception {
+        name = safeName(name);
+        requireAccount(name);
+        Path file = DIR.resolve("game_" + name.toLowerCase(Locale.ROOT) + ".xq");
+        if (!Files.exists(file)) throw new Exception("当前账户没有存档");
+        List<String> rows = Files.readAllLines(file, StandardCharsets.US_ASCII);
+        if (rows.size() != 10 + 1) throw new Exception("存档格式无效或已损坏");
+        boolean current = rows.get(0).matches("XQ3\\|[RB]\\|[0-9]{1,3}\\|[0-9]{1,2}\\|[0-9a-f]{64}");
+        boolean old = rows.get(0).matches("XQ1\\|[RB]");
+        if (!current && !old) throw new Exception("存档格式无效或已损坏");
+        String[] meta = rows.get(0).split("\\|", -1);
+        String turn = meta[1];
+        int savedRule60 = current ? Integer.parseInt(meta[2]) : 0;
+        int savedAteCnt = current ? Integer.parseInt(meta[3]) : 0;
+        if (savedRule60 > 120 || savedAteCnt > 30) throw new Exception("存档回合数据无效");
+        List<String> boardRows = rows.subList(1, rows.size());
+        if (current && !rows.get(0).endsWith(digest(turn + "\n" + savedRule60 + "\n" + savedAteCnt + "\n" + String.join("\n", boardRows)))) throw new Exception("存档内容校验失败，文件可能已损坏");
         Board b = new Board();
+        int[][] count = new int[2][7];
         for (int r = 0; r < Board.ROWS; r++) {
-            String line = rows.get(r + 1);
-            if (line.length() != Board.COLS) throw new Exception("存档格式无效");
-            for (int c = 0; c < Board.COLS; c++) b.setPieces(r, c, piece(line.charAt(c)));
+            String line = boardRows.get(r);
+            if (line.length() != Board.COLS) throw new Exception("存档棋盘格式无效");
+            for (int c = 0; c < Board.COLS; c++) {
+                char token = line.charAt(c);
+                Piece p = piece(token);
+                b.setPieces(r, c, p);
+                if (p != null) {
+                    int side = p.isRed() ? 0 : 1;
+                    int type = tokenType(token);
+                    count[side][type]++;
+                    int[] limits = {1, 2, 2, 2, 2, 2, 5};
+                    if (count[side][type] > limits[type]) throw new Exception("存档棋子数量无效");
+                }
+            }
         }
-        b.Redturn = rows.get(0).endsWith("R");
-        return b;
+        if (count[0][0] != 1 || count[1][0] != 1) throw new Exception("存档缺少将帅或棋子数量异常");
+        b.Redturn = turn.equals("R");
+        GameSave saved = new GameSave();
+        saved.board = b;
+        saved.rule60 = savedRule60;
+        saved.ateCnt = savedAteCnt;
+        return saved;
+    }
+
+    private static String safeName(String name) throws Exception {
+        if (name == null || !name.matches("[A-Za-z0-9_]{3,20}")) throw new Exception("账户名无效");
+        return name;
+    }
+
+    private static void requireAccount(String name) throws Exception {
+        for (String account : users()) if (account.equalsIgnoreCase(name)) return;
+        throw new Exception("当前账户无权访问该存档");
+    }
+
+    private static int tokenType(char c) {
+        c = Character.toUpperCase(c);
+        if (c == 'K') return 0;
+        else if (c == 'A') return 1;
+        else if (c == 'E') return 2;
+        else if (c == 'H') return 3;
+        else if (c == 'R') return 4;
+        else if (c == 'C') return 5;
+        else return 6;
+    }
+
+    private static String digest(String s) throws Exception {
+        byte[] bytes = MessageDigest.getInstance("SHA-256").digest(s.getBytes(StandardCharsets.US_ASCII));
+        StringBuilder out = new StringBuilder();
+        for (int i = 0; i < bytes.length; i++) out.append(String.format("%02x", bytes[i] & 255));
+        return out.toString();
     }
 
     private static char code(Piece p) {
