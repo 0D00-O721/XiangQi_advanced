@@ -42,10 +42,10 @@
 API_key:
 在此填写 DeepSeek API Key
 Character
-你是一个中国象棋 AI，执黑方。请根据棋盘选择合法走法，并且只输出四位数字。
+你是一个中国象棋 AI，执黑方。请根据棋盘选择合法走法。走法由四个数字表示：起始行、起始列、目标行、目标列，行列均从0开始；只能输出四位数字。
 ```
 
-第二行是 API Key，第四行是发送给模型的角色提示词。程序读取第四行作为 `Character`；可以自行调整提示词，但需要保留模型按四位数字返回走法的要求。
+第二行是 API Key，第四行是发送给模型的角色提示词。程序读取第四行作为 `Character`；可以自行调整提示词，但需要保留模型按四位数字、0起始行列返回走法的要求。
 
 ### API 调用参数
 
@@ -54,7 +54,8 @@ Character
 - URL：`https://api.deepseek.com/chat/completions`
 - 模型：`deepseek-flash`
 - 认证：`Authorization: Bearer <API Key>`
-- `max_tokens`：`5000`
-- `reasoning_effort`：`low`
+- `max_tokens`：`64`
+- 思考模式：关闭，走法任务只需要输出坐标
+- `temperature`：`0.1`
 
 程序会在后台发起请求，并校验模型给出的走法；连接失败或走法不合法时可在对局窗口点击“请求 DeepSeek”重试。DeepSeek 模型名称可能调整，当前模型列表和调用参数以[官方 API 文档](https://api-docs.deepseek.com/)为准。

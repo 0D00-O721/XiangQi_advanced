@@ -237,11 +237,11 @@ public class ChessController extends MouseAdapter {
                 try {
                     int result = get();
                     if (result == -1) {
-                        bp.tip("请设置 DeepSeek API Key");
+                        ModernUI.message(bp, "DeepSeek 配置", dsplayer.getLastError(), true);
                         return;
                     }
                     if (result == -2) {
-                        bp.tip("DeepSeek 请求失败，可重试");
+                        ModernUI.message(bp, "DeepSeek 请求失败", dsplayer.getLastError(), true);
                         return;
                     }
                     int fr = dsplayer.getFromRow(), fc = dsplayer.getFromCol();
@@ -264,7 +264,7 @@ public class ChessController extends MouseAdapter {
                     else if (move == -3) bp.end(2, "困毙");
                     searcher.output(rule60);
                 } catch (Exception e) {
-                    bp.tip("DeepSeek 请求失败，可重试");
+                    ModernUI.message(bp, "DeepSeek 请求失败", dsplayer.getLastError(), true);
                 }
             }
         }.execute();
