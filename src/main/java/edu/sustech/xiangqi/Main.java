@@ -30,14 +30,32 @@ public class Main {
         p.setBackground(BG);
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         JLabel title = new JLabel("中国象棋");
-        title.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 36)); title.setForeground(CREAM); title.setAlignmentX(Component.CENTER_ALIGNMENT);
-        p.add(Box.createVerticalStrut(56)); p.add(title); p.add(Box.createVerticalStrut(32));
-        JButton login = button("登录"); JButton register = button("注册"); JButton guest = button("游客模式");
-        p.add(login); p.add(Box.createVerticalStrut(12)); p.add(register); p.add(Box.createVerticalStrut(12)); p.add(guest);
+        title.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 36));
+        title.setForeground(CREAM);
+        title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        p.add(Box.createVerticalStrut(56));
+        p.add(title);
+        p.add(Box.createVerticalStrut(32));
+        JButton login = button("登录");
+        JButton register = button("注册");
+        JButton guest = button("游客模式");
+        p.add(login);
+        p.add(Box.createVerticalStrut(12));
+        p.add(register);
+        p.add(Box.createVerticalStrut(12));
+        p.add(guest);
         login.addActionListener(e -> account(f, false));
         register.addActionListener(e -> account(f, true));
-        guest.addActionListener(e -> { f.dispose(); home(null); });
-        ModernUI.window(f, p, "中国象棋 · 账户"); f.setSize(520, 390); ModernUI.round(f); f.setResizable(false); f.setLocationRelativeTo(null); f.setVisible(true);
+        guest.addActionListener(e -> {
+            f.dispose();
+            home(null);
+        });
+        ModernUI.window(f, p, "中国象棋 · 账户");
+        f.setSize(520, 390);
+        ModernUI.round(f);
+        f.setResizable(false);
+        f.setLocationRelativeTo(null);
+        f.setVisible(true);
     }
 
     static void account(JFrame f, boolean signup) {
@@ -74,39 +92,83 @@ public class Main {
         JPanel form = new JPanel(new GridLayout(signup ? 3 : 2, 2, 10, 12));
         form.setBackground(ModernUI.PANEL);
         form.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
-        JLabel n = accountLabel("用户名"); JLabel pw = accountLabel("密码");
-        form.add(n); form.add(signup ? name : accounts); form.add(pw); form.add(pass);
-        if (signup) { form.add(accountLabel("确认密码")); form.add(again); }
+        JLabel n = accountLabel("用户名");
+        JLabel pw = accountLabel("密码");
+        form.add(n);
+        form.add(signup ? name : accounts);
+        form.add(pw);
+        form.add(pass);
+        if (signup) {
+            form.add(accountLabel("确认密码"));
+            form.add(again);
+        }
         JLabel error = accountLabel(" ");
         error.setForeground(new Color(218, 112, 88));
         JButton ok = ModernUI.button(signup ? "创建并登录" : "登录", true);
         JButton cancel = ModernUI.button("返回", false);
-        JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0)); actions.setOpaque(false);
-        actions.add(ok); actions.add(cancel);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0));
+        actions.setOpaque(false);
+        actions.add(ok);
+        actions.add(cancel);
         JPanel root = ModernUI.dialogPanel(new BorderLayout(0, 14));
-        JLabel title = accountLabel(signup ? "新建棋手账户" : "欢迎回来"); title.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 20));
-        JPanel titleBar = new JPanel(new BorderLayout()); titleBar.setOpaque(false);
-        JButton close = ModernUI.button("×", false); close.setPreferredSize(new Dimension(34, 30)); close.addActionListener(e -> d.dispose());
-        titleBar.add(title, BorderLayout.CENTER); titleBar.add(close, BorderLayout.EAST);
+        JLabel title = accountLabel(signup ? "新建棋手账户" : "欢迎回来");
+        title.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 20));
+        JPanel titleBar = new JPanel(new BorderLayout());
+        titleBar.setOpaque(false);
+        JButton close = ModernUI.button("×", false);
+        close.setPreferredSize(new Dimension(34, 30));
+        close.addActionListener(e -> d.dispose());
+        titleBar.add(title, BorderLayout.CENTER);
+        titleBar.add(close, BorderLayout.EAST);
         root.add(titleBar, BorderLayout.NORTH);
-        JPanel center = new JPanel(new BorderLayout(0, 8)); center.setOpaque(false); center.add(form, BorderLayout.CENTER); center.add(error, BorderLayout.SOUTH);
-        root.add(center, BorderLayout.CENTER); root.add(actions, BorderLayout.SOUTH);
+        JPanel center = new JPanel(new BorderLayout(0, 8));
+        center.setOpaque(false);
+        center.add(form, BorderLayout.CENTER);
+        center.add(error, BorderLayout.SOUTH);
+        root.add(center, BorderLayout.CENTER);
+        root.add(actions, BorderLayout.SOUTH);
         ok.addActionListener(e -> {
             char[] secret = pass.getPassword();
-            if (signup && !java.util.Arrays.equals(secret, again.getPassword())) { error.setText("两次密码不一致"); return; }
+            if (signup && !java.util.Arrays.equals(secret, again.getPassword())) {
+                error.setText("两次密码不一致");
+                return;
+            }
             String user = signup ? name.getText().trim() : (String) accounts.getSelectedItem();
-            if (!signup && user == null) { error.setText("本机还没有账户，请先注册"); return; }
+            if (!signup && user == null) {
+                error.setText("本机还没有账户，请先注册");
+                return;
+            }
             if (signup) {
                 String message = AccountStore.register(name.getText(), secret);
-                if (message != null) { error.setText(message); return; }
-            } else if (!AccountStore.login(user, secret)) { error.setText("用户名或密码错误"); return; }
-            d.dispose(); f.dispose(); home(user);
+                if (message != null) {
+                    error.setText(message);
+                    return;
+                }
+            } else if (!AccountStore.login(user, secret)) {
+                error.setText("用户名或密码错误");
+                return;
+            }
+            d.dispose();
+            f.dispose();
+            home(user);
         });
         cancel.addActionListener(e -> d.dispose());
-        d.setContentPane(root); d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE); d.pack(); d.setMinimumSize(new Dimension(400, signup ? 260 : 220)); d.setResizable(false); ModernUI.round(d); d.setLocationRelativeTo(f); d.setVisible(true);
+        d.setContentPane(root);
+        d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE);
+        d.pack();
+        d.setMinimumSize(new Dimension(400, signup ? 260 : 220));
+        d.setResizable(false);
+        ModernUI.round(d);
+        d.setLocationRelativeTo(f);
+        d.setVisible(true);
     }
 
-    static JLabel accountLabel(String s) { JLabel l = new JLabel(s); l.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14)); l.setForeground(CREAM); return l; }
+    static JLabel accountLabel(String s) {
+        JLabel l = new JLabel(s);
+        l.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14));
+        l.setForeground(CREAM);
+        return l;
+    }
 
     static void home(String user) {
         JFrame f = new JFrame("中国象棋");
@@ -168,23 +230,26 @@ public class Main {
         JButton switchUser = button(user == null ? "返回账户入口" : "切换账户");
         box.add(Box.createVerticalStrut(14));
         box.add(switchUser);
-        switchUser.addActionListener(e -> { f.dispose(); welcome(); });
+        switchUser.addActionListener(e -> {
+            f.dispose();
+            welcome();
+        });
         pvp.addActionListener(e -> {
             f.dispose();
-            game(false, 2, false, user);
+            game(false, 2, false, user, f);
         });
         ai.addActionListener(e -> {
             f.dispose();
-            game(true, depth.getSelectedIndex() + 1, false, user);
+            game(true, depth.getSelectedIndex() + 1, false, user, f);
         });
         agent.addActionListener(e -> {
             if (!DSplayer.hasAPIkey()) {
                 String key = ModernUI.password(f, "DeepSeek API Key", "输入 API Key 后开始对局。密钥只保存在本机。");
                 if (key == null || key.trim().isEmpty()) return;
-                new DSplayer(new Board()).setAPIkey(key.trim());
+                DSplayer.setAPIkey(key.trim());
             }
             f.dispose();
-            game(false, 2, true, user);
+            game(false, 2, true, user, f);
         });
         root.add(box);
         ModernUI.window(f, root, "中国象棋");
@@ -205,9 +270,11 @@ public class Main {
         return b;
     }
 
-    static void game(boolean ai, int dep, boolean agent) { game(ai, dep, agent, null); }
+    static void game(boolean ai, int dep, boolean agent, JFrame f) {
+        game(ai, dep, agent, null, f);
+    }
 
-    static void game(boolean ai, int dep, boolean agent, String user) {
+    static void game(boolean ai, int dep, boolean agent, String user, JFrame f) {
         Board board = new Board();
         Evaluate evaluate = new Evaluate();
         Searcher searcher = new Searcher(board, evaluate);
@@ -219,6 +286,17 @@ public class Main {
         controller.setAgentMode(agent);
         frame.setAgentMode(agent);
         frame.setOnAgentRequest(controller::retryAgent);
+        //配置APIkey和角色人设的方法
+        frame.setOnAPIkey(() -> {
+            String key = ModernUI.password(f, "DeepSeek API Key", "输入有效的DeepSeek API-Key 后即可正常进行对局");
+            if (key == null || key.trim().isEmpty()) return;
+            DSplayer.setAPIkey(key.trim());
+        });
+        frame.setOnChar(() -> {
+            String key = ModernUI.inputText(f, "DeepSeek 对局人设", "输入你想要对战的AI人设", false, DSplayer.getCharacter());
+            if (key == null || key.trim().isEmpty()) return;
+            DSplayer.setCharacter(key.trim());
+        });
         frame.setArchiveUser(user);
         String red = user == null ? "游客" : user;
         String black = agent ? "DeepSeek" : ai ? "搜索算法" : "本地玩家";

@@ -2,6 +2,7 @@ package edu.sustech.xiangqi.agent;
 
 import edu.sustech.xiangqi.model.Board;
 import edu.sustech.xiangqi.model.Piece;
+import edu.sustech.xiangqi.view.ModernUI;
 
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -24,6 +25,7 @@ public class DSplayer {
     private static Piece DSate = null;
     private static Piece piece = null;
     private static String lastError = "无";
+    private static String reply = "";
     private static final String userPath = System.getProperty("user.home");
     private static final Path DSpath = Path.of(userPath + "/XiangQi_advanced/saves/DS_config.txt");
 
@@ -33,6 +35,10 @@ public class DSplayer {
 
     public static String getLastError() {
         return lastError;
+    }
+
+    public static String getReply() {
+        return reply;
     }
 
     public static Piece getPiece() {
@@ -59,7 +65,7 @@ public class DSplayer {
         return fromRow;
     }
 
-    public void setAPIkey(String key) {
+    public static void setAPIkey(String key) {
         Path dirPath = Path.of(userPath + "/XiangQi_advanced/saves");
         try {
             //如果没有文件夹就先创建
@@ -97,7 +103,7 @@ public class DSplayer {
         }
     }
 
-    public void setCharacter(String character) {
+    public static void setCharacter(String character) {
         try {
             if (Files.exists(DSpath)) {
                 //如果存在就提取然后更改
@@ -114,14 +120,16 @@ public class DSplayer {
         }
     }
 
-    private String getCharacter() {
+    public static String getCharacter() {
+        String defaultChar = "你是一个象棋AI，负责读取局面、简单思考并输出走法。";
         try {
             if (Files.exists(DSpath)) {
                 //存在就读取
                 List<String> DSconfig = Files.readAllLines(DSpath);
+                if (DSconfig.get(3).trim().isEmpty()) return defaultChar;
                 return DSconfig.get(3);
             } else {
-                return "你是一个象棋AI，负责读取局面、简单思考并输出走法。";
+                return defaultChar;
             }
         } catch (IOException e) {
             throw new RuntimeException(e);
@@ -166,8 +174,16 @@ public class DSplayer {
                 }
             }
             if (isMod) {
+                //找到了就输出走法、存储评价
+                //提取走法
                 for (int k = 1; k <= 4; k++) ans = (ans + (resbody.charAt(i + k) - '0')) * 10;
                 System.out.println(ans);
+                //提取AI评价
+                reply = ": ";
+                for (int k = 5; resbody.charAt(i + k) != '\"'; k++) {
+                    reply += resbody.charAt(i + k);
+                }
+                System.out.println(reply);
                 return ans;
             }
         }
@@ -195,7 +211,8 @@ public class DSplayer {
                     showBoard +
                     "\n\n现在你是" +
                     (isRed ? "红方" : "黑方") +
-                    "\n你只能回答四个数字abcd,代表把a行b列的棋子移动到c行d列。\n**特别注意：不需要过多思考！简化思考！如果你思考过多，请立即停下并输出你认为还不错的一步。不要有其它额外输出\n" +
+                    "\n你的回答格式：四个数字abcd+一个中文字符串（紧贴着，无空格,有句尾标点）, 四个数字代表把a行b列的棋子移动到c行d列，中文字符串是基于你的人设，在下完这一步的简洁评价（如：吃我一招！/哈哈抓住漏洞了~/），评价不超过15字" +
+                    "\n**特别注意：不需要过多思考！简化思考！如果你思考过多，请立即停下并输出你认为还不错的一步及其评价。不要有其它额外输出\n" +
                     warning;
             //转化为兼容提示词
             String safeContext = content.replace("\\", "\\\\")

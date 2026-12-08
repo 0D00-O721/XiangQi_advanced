@@ -21,6 +21,8 @@ public final class ChessFrame extends JFrame {
 
     private final BoardPanel bp;
     private final RoundLabel lab;
+    private static RoundLabel dsReply;
+    private JLabel dsIcon;
     private final JLabel playersLab;
     private final JLabel moveCountLab;
     private final DefaultListModel<String> moveModel;
@@ -30,6 +32,10 @@ public final class ChessFrame extends JFrame {
     private final JButton agentBtn;
     private final JButton saveBtn;
     private final JButton loadBtn;
+    private final JButton setAPIkey;
+    private final JButton setCharacter;
+    private Runnable APIkeyAct;
+    private Runnable CharAct;
     private Runnable act;
     private Runnable agentAct;
     private Runnable closeAct;
@@ -40,6 +46,7 @@ public final class ChessFrame extends JFrame {
         super("中国象棋");
         bp = new BoardPanel(b);
         lab = new RoundLabel("红方走棋");
+        dsReply = new RoundLabel("请红方下棋~");
         playersLab = new JLabel("红方：游客  ·  黑方：本地玩家");
         moveCountLab = new JLabel("0 步");
         moveModel = new DefaultListModel<>();
@@ -48,11 +55,20 @@ public final class ChessFrame extends JFrame {
         agentBtn = ModernUI.button("再次请求AI", false);
         saveBtn = ModernUI.button("存档", false);
         loadBtn = ModernUI.button("读档", false);
+        setAPIkey = ModernUI.button("配置API-key", true);
+        setCharacter = ModernUI.button("配置AI人设", true);
 
         JPanel root = new JPanel(new BorderLayout());
+        JPanel subRoot = new JPanel(new BorderLayout());
+        subRoot.add(top(), BorderLayout.NORTH);     // 顶部面板的第一行
+        subRoot.add(subTop(), BorderLayout.SOUTH);  // 顶部面板的第二行
+
+        subRoot.setBackground(ModernUI.BG);
+        subRoot.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
+
         root.setBackground(ModernUI.BG);
-        root.setBorder(BorderFactory.createEmptyBorder(0, 8, 16, 18));
-        root.add(top(), BorderLayout.NORTH);
+        root.setBorder(BorderFactory.createEmptyBorder(0, 8, 32, 18));
+        root.add(subRoot, BorderLayout.NORTH);
         root.add(bp, BorderLayout.CENTER);
         root.add(historyPanel(), BorderLayout.EAST);
 
@@ -141,10 +157,17 @@ public final class ChessFrame extends JFrame {
         moveModel.addElement(note);
     }
 
+    public static void modifyReply(String s, boolean isThinking) {
+        if (isThinking) dsReply.setBackground(new Color(96, 96, 96));
+        else dsReply.setBackground(CREAM);
+        dsReply.setText(s);
+    }
+
+    //info: 顶部按钮面板
     private JPanel top() {
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
-        head.setBorder(BorderFactory.createEmptyBorder(16, 28, 12, 28));
+        head.setBorder(BorderFactory.createEmptyBorder(16, 10, 12, 10));
 
         JPanel box = new JPanel();
         box.setOpaque(false);
@@ -267,6 +290,71 @@ public final class ChessFrame extends JFrame {
         return head;
     }
 
+    //info: DS对局专有面板
+    private JPanel subTop() {
+        JPanel subRow = new JPanel(new BorderLayout());
+        subRow.setOpaque(false);
+        subRow.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 44));
+
+        JPanel Rbox = new JPanel();
+        JPanel Lbox = new JPanel();
+        Rbox.setOpaque(false);
+        Lbox.setOpaque(false);
+        Rbox.setLayout(new BoxLayout(Rbox, BoxLayout.X_AXIS));
+        Lbox.setLayout(new BoxLayout(Lbox, BoxLayout.X_AXIS));
+
+        var url = ChessFrame.class.getResource("/images/DSicon.png");
+        ImageIcon dsicon = new ImageIcon(url);
+        Image scaled = dsicon.getImage().getScaledInstance(36, 36, Image.SCALE_SMOOTH);
+        dsIcon = new JLabel(new ImageIcon(scaled));
+
+        Lbox.add(dsIcon, BorderLayout.WEST);
+
+        dsReply.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 18));
+        dsReply.setFont(dsReply.getFont().deriveFont(Font.BOLD));
+        dsReply.setBackground(CREAM);
+        dsReply.setForeground(new Color(0, 50, 130));
+        dsReply.setBorder(BorderFactory.createEmptyBorder(7, 14, 7, 14));
+        dsReply.setAlignmentY(Component.CENTER_ALIGNMENT);
+
+        Lbox.add(dsReply, BorderLayout.EAST);
+
+        setAPIkey.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
+        setAPIkey.setForeground(CREAM);
+        setAPIkey.setFocusPainted(false);
+        setAPIkey.setContentAreaFilled(false);
+        setAPIkey.setOpaque(false);
+        setAPIkey.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        setAPIkey.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
+        setAPIkey.setAlignmentY(Component.CENTER_ALIGNMENT);
+        setAPIkey.setVisible(false);
+        setAPIkey.addActionListener(e -> {
+            if (APIkeyAct != null) APIkeyAct.run();
+        });
+        Rbox.add(setAPIkey);
+        Rbox.add(Box.createHorizontalStrut(8));
+
+        setCharacter.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
+        setCharacter.setForeground(CREAM);
+        setCharacter.setFocusPainted(false);
+        setCharacter.setContentAreaFilled(false);
+        setCharacter.setOpaque(false);
+        setCharacter.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        setCharacter.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
+        setCharacter.setAlignmentY(Component.CENTER_ALIGNMENT);
+        setCharacter.setVisible(false);
+        setCharacter.addActionListener(e -> {
+            if (CharAct != null) CharAct.run();
+        });
+        Rbox.add(setCharacter);
+        Rbox.add(Box.createHorizontalStrut(8));
+
+        subRow.add(Rbox, BorderLayout.EAST);
+        subRow.add(Lbox, BorderLayout.WEST);
+
+        return subRow;
+    }
+
     void turn() {
         lab.setText(bp.status());
         if (bp.res != 0) lab.setBackground(GC);
@@ -298,13 +386,25 @@ public final class ChessFrame extends JFrame {
     }
 
     public void setAgentMode(boolean on) {
+        dsIcon.setVisible(on);
+        dsReply.setVisible(on);
         agentBtn.setVisible(on);
+        setAPIkey.setVisible(on);
+        setCharacter.setVisible(on);
         pack();
         setLocationRelativeTo(null);
     }
 
     public void setOnAgentRequest(Runnable r) {
         agentAct = r;
+    }
+
+    public void setOnAPIkey(Runnable r) {
+        APIkeyAct = r;
+    }
+
+    public void setOnChar(Runnable r) {
+        CharAct = r;
     }
 
     public void setArchiveUser(String user) {

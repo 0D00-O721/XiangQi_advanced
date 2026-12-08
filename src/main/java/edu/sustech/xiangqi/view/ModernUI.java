@@ -69,8 +69,13 @@ public class ModernUI {
         bar.add(buttons, BorderLayout.EAST);
         final Point[] drag = {null};
         MouseAdapter dragger = new MouseAdapter() {
-            @Override public void mousePressed(MouseEvent e) { drag[0] = e.getLocationOnScreen(); }
-            @Override public void mouseDragged(MouseEvent e) {
+            @Override
+            public void mousePressed(MouseEvent e) {
+                drag[0] = e.getLocationOnScreen();
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
                 if (drag[0] == null) return;
                 Point now = e.getLocationOnScreen();
                 frame.setLocation(frame.getX() + now.x - drag[0].x, frame.getY() + now.y - drag[0].y);
@@ -156,7 +161,10 @@ public class ModernUI {
         JButton yes = button("确定", true);
         d.getRootPane().setDefaultButton(cancel);
         cancel.addActionListener(e -> d.dispose());
-        yes.addActionListener(e -> { result[0] = true; d.dispose(); });
+        yes.addActionListener(e -> {
+            result[0] = true;
+            d.dispose();
+        });
         actions.add(cancel);
         actions.add(yes);
         root.add(actions, BorderLayout.SOUTH);
@@ -183,6 +191,10 @@ public class ModernUI {
     }
 
     public static String password(Window parent, String title, String prompt) {
+        return inputText(parent, title, prompt, true, "");
+    }
+
+    public static String inputText(Window parent, String title, String prompt, boolean isPassword, String lstChar) {
         JDialog d = dialog(parent, title);
         String[] result = {null};
         JPanel root = panel();
@@ -191,6 +203,12 @@ public class ModernUI {
         center.setOpaque(false);
         center.add(message(prompt), BorderLayout.NORTH);
         JPasswordField field = new JPasswordField();
+        //如果是文本输入就显示输入内容
+        if (!isPassword) {
+            field.setEchoChar((char) 0);
+            field.enableInputMethods(true);
+            field.setText(lstChar);
+        }
         field.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 15));
         field.setForeground(TEXT);
         field.setCaretColor(TEXT);
@@ -204,11 +222,14 @@ public class ModernUI {
         JButton ok = button("继续", true);
         d.getRootPane().setDefaultButton(ok);
         cancel.addActionListener(e -> d.dispose());
-        ok.addActionListener(e -> { result[0] = new String(field.getPassword()); d.dispose(); });
+        ok.addActionListener(e -> {
+            result[0] = new String(field.getPassword());
+            d.dispose();
+        });
         actions.add(cancel);
         actions.add(ok);
         root.add(actions, BorderLayout.SOUTH);
-        show(d, root, 420, 210);
+        show(d, root, 420, isPassword ? 210 : 230);
         return result[0];
     }
 

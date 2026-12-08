@@ -4,6 +4,7 @@ import edu.sustech.xiangqi.model.Board;
 import edu.sustech.xiangqi.model.Piece;
 import edu.sustech.xiangqi.AccountStore;
 import edu.sustech.xiangqi.view.BoardPanel;
+import edu.sustech.xiangqi.view.ChessFrame;
 import edu.sustech.xiangqi.view.ModernUI;
 import edu.sustech.xiangqi.search.Searcher;
 import edu.sustech.xiangqi.agent.DSplayer;
@@ -147,6 +148,7 @@ public class ChessController extends MouseAdapter {
                 } catch (Exception e) {
                 }
                 bp.setThinking(true);
+                ChessFrame.modifyReply("*思考中……", true);
                 try {
                     Thread.sleep(20);
                 } catch (Exception e) {
@@ -168,6 +170,7 @@ public class ChessController extends MouseAdapter {
                         ModernUI.message(bp, "DeepSeek 请求失败", "请求超时，请重新请求", true);
                         return;
                     }
+                    ChessFrame.modifyReply(DSplayer.getReply(), false);
                     int fr = DSplayer.getFromRow(), fc = DSplayer.getFromCol();
                     int tr = DSplayer.getToRow(), tc = DSplayer.getToCol();
                     Piece eat = DSplayer.getDSate();
@@ -287,7 +290,7 @@ public class ChessController extends MouseAdapter {
             b.Redturn = saved.Redturn;
             r0 = -1;
             c0 = -1;
-            rule60 = save.rule60;
+            rule60 = save.rulefor60;
             ateCnt = save.ateCnt;
             searcher.output(rule60);
             bp.resetState();
