@@ -19,24 +19,42 @@
 ## UI
 部分设计采取AI方案，后续考虑改为奇怪、稀有、简洁的界面
 
-## Codex Agent 对局
+## DeepSeek Agent 对局
 
-Java Swing 中国象棋支持双人对弈、本地搜索 AI，以及通过 Codex Agent 对弈。
+选择 **DeepSeek 对弈**，红方由玩家执棋，黑方由 DeepSeek 模型走棋。首次进入时程序会提示输入 API Key，并将其保存到本机配置文件。
 
-## Codex Agent 配置
+### 获取 API Key
 
-需要 JDK 17+、已登录的 Codex 桌面应用，并确保 `codex` 命令可用。Codex 配置文件位于 `%USERPROFILE%\.codex\config.toml`，加入：
+在 [DeepSeek 开放平台](https://platform.deepseek.com/api_keys) 创建 API Key。调用 API 需要有效 Key 和可用额度；DeepSeek 使用 Bearer 方式传入 Key。[官方 API 说明](https://api-docs.deepseek.com/api/deepseek-api/)
 
-```toml
-[mcp_servers.xiangqi]
-url = "http://127.0.0.1:8765/mcp"
-enabled = true
+不要把真实 API Key 提交到 Git 或公开分享。程序将 Key 以明文保存在本机配置文件中；需要更换时，重新输入 Key 或编辑该文件第二行。
 
-[mcp_servers.xiangqi.tools.get_board]
-approval_mode = "approve"
+### 本机配置文件
 
-[mcp_servers.xiangqi.tools.play_move]
-approval_mode = "approve"
+配置文件位置：
+
+- Windows：`%USERPROFILE%\XiangQi_advanced\saves\DS_config.txt`
+- macOS / Linux：`~/XiangQi_advanced/saves/DS_config.txt`
+
+文件共四行，格式如下：
+
+```text
+API_key:
+在此填写 DeepSeek API Key
+Character
+你是一个中国象棋 AI，执黑方。请根据棋盘选择合法走法，并且只输出四位数字。
 ```
 
-启动程序后选择 **Agent 对弈**。程序会在本机 `127.0.0.1:8765` 提供棋盘 MCP 工具，并通过 `codex app-server --stdio` 启动 Agent；每局使用一个 Codex 对话，黑方每回合读取棋盘并提交走法。若启动时报找不到 `codex`，请将 Codex CLI 加入 `PATH`，或在 Java 启动参数中设置 `-Dxiangqi.codex.command=完整的codex.exe路径`。若 8765 端口已被占用，MCP 服务无法启动。
+第二行是 API Key，第四行是发送给模型的角色提示词。程序读取第四行作为 `Character`；可以自行调整提示词，但需要保留模型按四位数字返回走法的要求。
+
+### API 调用参数
+
+当前实现使用 DeepSeek Chat Completions API：
+
+- URL：`https://api.deepseek.com/chat/completions`
+- 模型：`deepseek-flash`
+- 认证：`Authorization: Bearer <API Key>`
+- `max_tokens`：`5000`
+- `reasoning_effort`：`low`
+
+程序会在后台发起请求，并校验模型给出的走法；连接失败或走法不合法时可在对局窗口点击“请求 DeepSeek”重试。DeepSeek 模型名称可能调整，当前模型列表和调用参数以[官方 API 文档](https://api-docs.deepseek.com/)为准。

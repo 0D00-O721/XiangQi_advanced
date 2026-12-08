@@ -1,7 +1,6 @@
 package edu.sustech.xiangqi.view;
 
 import edu.sustech.xiangqi.model.Board;
-import edu.sustech.xiangqi.agent.McpServer;
 
 import javax.swing.*;
 import java.awt.*;
@@ -24,23 +23,16 @@ public final class ChessFrame extends JFrame {
     private final RoundLabel lab;
     private final JButton btn;
     private final JButton agentBtn;
-    private final JLabel agentStatus;
-    private final Timer agentStatusTimer;
     private Runnable act;
     private Runnable agentAct;
     private Runnable closeAct;
 
     public ChessFrame(Board b) {
-        super("Agent 对局");
+        super("中国象棋");
         bp = new BoardPanel(b);
         lab = new RoundLabel("红方走棋");
         btn = new JButton("重新开始");
-        agentBtn = new JButton("请求 Agent");
-        agentStatus = new JLabel();
-        agentStatus.setFont(BoardPanel.kai(Font.PLAIN, 12));
-        agentStatus.setBorder(BorderFactory.createEmptyBorder(0, 6, 0, 6));
-        agentStatus.setVisible(false);
-        agentStatusTimer = new Timer(1000, e -> refreshAgentStatus());
+        agentBtn = new JButton("请求 DeepSeek");
 
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(new Color(38, 30, 24));
@@ -51,7 +43,6 @@ public final class ChessFrame extends JFrame {
         addWindowListener(new WindowAdapter() {
             @Override
             public void windowClosing(WindowEvent e) {
-                agentStatusTimer.stop();
                 dispose();
                 if (closeAct != null) closeAct.run();
             }
@@ -107,9 +98,6 @@ public final class ChessFrame extends JFrame {
 
         box.add(lab);
         box.add(Box.createHorizontalStrut(10));
-
-        box.add(agentStatus);
-        box.add(Box.createHorizontalStrut(8));
 
         agentBtn.setFont(BoardPanel.kai(Font.PLAIN, 13));
         agentBtn.setForeground(CREAM);
@@ -236,43 +224,8 @@ public final class ChessFrame extends JFrame {
 
     public void setAgentMode(boolean on) {
         agentBtn.setVisible(on);
-        agentStatus.setVisible(on);
         pack();
         setLocationRelativeTo(null);
-        if (on) {
-            refreshAgentStatus();
-            agentStatusTimer.start();
-        } else {
-            agentStatusTimer.stop();
-        }
-    }
-
-    private void refreshAgentStatus() {
-        String status = McpServer.getAgentStatus();
-        if (status.contains("会话已保存")) {
-            agentStatus.setText("● 对局会话已保存");
-            agentStatus.setForeground(new Color(224, 174, 86));
-        } else if (status.contains("未连接") || status.contains("App Server 已断开")) {
-            agentStatus.setText("● Codex 未连接");
-            agentStatus.setForeground(new Color(205, 112, 96));
-        } else if (status.contains("思考")) {
-            agentStatus.setText("● Agent 思考中");
-            agentStatus.setForeground(new Color(224, 174, 86));
-        } else if (status.contains("App Server 已连接")) {
-            // A turn-level error does not mean the App Server connection was lost.
-            agentStatus.setText("● Codex 已连接");
-            agentStatus.setForeground(new Color(126, 190, 132));
-        } else if (status.contains("异常") || status.contains("错误")) {
-            agentStatus.setText("● Agent 回合异常");
-            agentStatus.setForeground(new Color(205, 150, 96));
-        } else if (status.contains("正在") || status.contains("待启动") || status.contains("尚未启动")) {
-            agentStatus.setText(status.contains("连接") ? "● 正在连接 Codex" : "● Agent 待启动");
-            agentStatus.setForeground(new Color(224, 174, 86));
-        } else {
-            agentStatus.setText("● Codex Agent 就绪");
-            agentStatus.setForeground(new Color(126, 190, 132));
-        }
-        agentStatus.setToolTipText(status);
     }
 
     public void setOnAgentRequest(Runnable r) {

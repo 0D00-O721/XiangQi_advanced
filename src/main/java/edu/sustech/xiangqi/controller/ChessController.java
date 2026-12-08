@@ -4,8 +4,7 @@ import edu.sustech.xiangqi.model.Board;
 import edu.sustech.xiangqi.model.Piece;
 import edu.sustech.xiangqi.view.BoardPanel;
 import edu.sustech.xiangqi.search.Searcher;
-import edu.sustech.xiangqi.agent.CodexAppServer;
-import edu.sustech.xiangqi.agent.McpServer;
+import edu.sustech.xiangqi.agent.DSplayer;
 
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -22,7 +21,7 @@ public class ChessController extends MouseAdapter {
     private boolean agentMode;
     private boolean thinking;
     private int ateCnt = 0;
-    private final CodexAppServer codex = new CodexAppServer(McpServer::setAgentStatus);
+    private final DSplayer dsplayer;
     //rule60变量：记录多少步没吃子，根据中国象棋规则，120步（60回合）不吃子会直接判和
     private int rule60 = 0;
 
@@ -32,6 +31,7 @@ public class ChessController extends MouseAdapter {
         this.b = b;
         this.bp = bp;
         this.searcher = s;
+        dsplayer = new DSplayer(b);
     }
 
     public void setAI(boolean ai) {
@@ -40,21 +40,6 @@ public class ChessController extends MouseAdapter {
 
     public void setAgentMode(boolean on) {
         agentMode = on;
-    }
-
-    public String agentMove(int fr, int fc, int tr, int tc) {
-        if (!agentMode) return "错误：当前对局未开启 Agent 模式。";
-        if (bp.res != 0) return "错误：对局已经结束。";
-        if (b.Redturn) return "错误：现在是红方回合，Agent 只能在黑方回合走棋。";
-        Piece eat = b.getPieceAt(tr, tc);
-        int move = b.tryMove(fr, fc, tr, tc);
-        if (move > 0) return "错误：走法不合法，Board.tryMove 返回 " + move + "。";
-        bp.state();
-        bp.moveAnim(b.getPieceAt(tr, tc), eat, fr, fc, tr, tc);
-        if (move == -2) bp.end(2, "绝杀");
-        else if (move == -3) bp.end(2, "困毙");
-        else if (move == -1) return "走棋成功，红方被将军。";
-        return "走棋成功。";
     }
 
     @Override
@@ -144,21 +129,47 @@ public class ChessController extends MouseAdapter {
 
     private void moveAgent() {
         thinking = true;
-        bp.tip("正在请求 Codex Agent…");
-        new SwingWorker<String, Void>() {
+        bp.setThinking(true);
+        bp.tip("正在请求 DeepSeek…");
+        new SwingWorker<Integer, Void>() {
             @Override
-            protected String doInBackground() {
-                return codex.playTurn(System.getProperty("user.dir"));
+            protected Integer doInBackground() {
+                return dsplayer.DSgo(false);
             }
 
             @Override
             protected void done() {
                 thinking = false;
+                bp.setThinking(false);
                 try {
-                    String answer = get();
-                    if (answer.startsWith("Agent 请求失败：")) bp.tip(answer + "，可重试");
+                    int result = get();
+                    if (result == -1) {
+                        bp.tip("请设置 DeepSeek API Key");
+                        return;
+                    }
+                    if (result == -2) {
+                        bp.tip("DeepSeek 请求失败，可重试");
+                        return;
+                    }
+                    int fr = dsplayer.getFromRow(), fc = dsplayer.getFromCol();
+                    int tr = dsplayer.getToRow(), tc = dsplayer.getToCol();
+                    Piece eat = b.getPieceAt(tr, tc);
+                    int move = b.tryMove(fr, fc, tr, tc);
+                    if (move > 0) {
+                        bp.tip("DeepSeek 返回的走法已失效，可重试");
+                        return;
+                    }
+                    if (eat != null) {
+                        rule60 = 0;
+                        ateCnt++;
+                    } else rule60++;
+                    bp.state();
+                    bp.moveAnim(b.getPieceAt(tr, tc), eat, fr, fc, tr, tc);
+                    if (move == -2) bp.end(2, "绝杀");
+                    else if (move == -3) bp.end(2, "困毙");
+                    searcher.output(rule60);
                 } catch (Exception e) {
-                    bp.tip("Codex Agent 请求失败，可重试");
+                    bp.tip("DeepSeek 请求失败，可重试");
                 }
             }
         }.execute();
@@ -237,11 +248,7 @@ public class ChessController extends MouseAdapter {
         c0 = -1;
         thinking = false;
         rule60 = 0;
-        codex.newGame();
         bp.resetState();
     }
 
-    public void close() {
-        codex.close();
-    }
 }

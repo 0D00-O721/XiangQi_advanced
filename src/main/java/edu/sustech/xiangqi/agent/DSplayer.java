@@ -7,12 +7,13 @@ import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
-import java.security.spec.DSAParameterSpec;
 import java.util.List;
+import java.util.ArrayList;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.io.IOException;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 
 public class DSplayer {
@@ -64,7 +65,8 @@ public class DSplayer {
                 List<String> lines = List.of("API_key:", key, "Character", " ");
                 Files.write(DSpath, lines);
             } else {
-                List<String> DSconfig = Files.readAllLines(DSpath);
+                List<String> DSconfig = new ArrayList<>(Files.readAllLines(DSpath));
+                while (DSconfig.size() < 4) DSconfig.add(" ");
                 DSconfig.set(1, key);
                 Files.write(DSpath, DSconfig);
             }
@@ -73,10 +75,15 @@ public class DSplayer {
         }
     }
 
-    private String getAPIkey() {
+    public static boolean hasAPIkey() {
+        String key = getAPIkey();
+        return !key.equals("void") && !key.trim().isEmpty();
+    }
+
+    private static String getAPIkey() {
         try {
             List<String> DSconfig = Files.readAllLines(DSpath);
-            return DSconfig.get(1);
+            return DSconfig.size() > 1 ? DSconfig.get(1) : "void";
         } catch (IOException e) {
             return "void";
         }
@@ -130,29 +137,15 @@ public class DSplayer {
     }
 
     private int getMove(String resbody) {
-        //匹配寻找正文内容
-        String mod = "\"content\":\"";
-        int ans = 0;
-        for (int i = 12; i <= 50000; i++) {
-            int lth = mod.length();
-            boolean isMod = true;
-            for (int j = 0; j < lth; j++) {
-                if (resbody.charAt(i - j) != mod.charAt(lth - j - 1)) {
-                    isMod = false;
-                    break;
-                }
-            }
-            if (isMod) {
-                for (int k = 1; k <= 4; k++) ans = (ans + (resbody.charAt(i + k) - '0')) * 10;
-                System.out.println(ans);
-                return ans;
-            }
-        }
-        return -1;
+        Matcher m = Pattern.compile("\\\"content\\\"\\s*:\\s*\\\"((?:\\\\.|[^\\\"\\\\])*)\\\"").matcher(resbody);
+        if (!m.find()) return -1;
+        String content = m.group(1).replace("\\n", "\n").replace("\\r", "\r").replace("\\t", "\t").replace("\\\"", "\"").replace("\\\\", "\\").trim();
+        if (!content.matches("[0-9]{4}")) return -1;
+        return Integer.parseInt(content);
     }
 
     //info: DSgo函数：让deepseekAI进行思考然后给出走法。
-    //      注意：该方法会自动合法移动棋盘，外部只需要读取数据并播放移动动画即可。
+    //      返回合法坐标，原棋盘由调用者提交移动。
     //      会根据是否移动返回int值：
     //      -2:三次请求均异常; -1:未设置APIkey; 0:正常行动; 2:DS把人绝杀; 3:DS把人困毙
 
@@ -184,7 +177,7 @@ public class DSplayer {
             //创建请求正文
             String bodyJson = String.format("""
                     {
-                      "model": "deepseek-chat",
+                      "model": "deepseek-flash",
                       "messages": [
                         {"role": "user", "content": "%s"}
                       ],
@@ -210,6 +203,10 @@ public class DSplayer {
                 HttpResponse<String> DSresponse = client.send(request, HttpResponse.BodyHandlers.ofString());
                 String resbody = DSresponse.body();
                 System.out.printf("服务器返回的内容(%d): %s\n", k, resbody);
+                if (DSresponse.statusCode() < 200 || DSresponse.statusCode() >= 300) {
+                    warning = "DeepSeek API 返回 HTTP " + DSresponse.statusCode() + "，请检查 API Key 和额度。";
+                    continue;
+                }
                 //提取走法
                 int DSmove = getMove(resbody);
                 //判断是否是合法答案
@@ -228,17 +225,24 @@ public class DSplayer {
                     toRow = tr;
                     fromCol = fc;
                     toCol = tc;
-                    DSate = board.getPieceAt(tr, tc);
-                    piece = board.getPieceAt(fr, fc);
-
-                    int move = board.tryMove(fr, fc, tr, tc);
+                    if (!board.isInside(fr, fc) || !board.isInside(tr, tc)) {
+                        warning = "返回坐标超出棋盘范围，请只回答有效坐标。";
+                        continue;
+                    }
+                    Piece selected = board.getPieceAt(fr, fc);
+                    Piece captured = board.getPieceAt(tr, tc);
+                    int move = board.copy().tryMove(fr, fc, tr, tc);
                     if (move > 0) {
                         warning = "注意：你上次回答相同的问题的时候走出了非法棋子，请检查将军、飞将、移动起点终点是否正常等";
-                    } else if (move == -2) {
-                        return 2;
-                    } else if (move == -3) {
-                        return 3;
                     } else {
+                        fromRow = fr;
+                        toRow = tr;
+                        fromCol = fc;
+                        toCol = tc;
+                        DSate = captured;
+                        piece = selected;
+                        if (move == -2) return 2;
+                        if (move == -3) return 3;
                         return 0;
                     }
                 } else {
@@ -247,7 +251,8 @@ public class DSplayer {
             } catch (IOException e) {
                 warning = "";
             } catch (InterruptedException e) {
-                warning = "";
+                Thread.currentThread().interrupt();
+                return -2;
             }
         }
         return -2;
