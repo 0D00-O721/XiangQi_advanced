@@ -7,6 +7,7 @@ import edu.sustech.xiangqi.view.BoardPanel;
 import edu.sustech.xiangqi.view.ModernUI;
 import edu.sustech.xiangqi.search.Searcher;
 import edu.sustech.xiangqi.agent.DSplayer;
+import edu.sustech.xiangqi.net.LanMatch;
 
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
@@ -32,6 +33,9 @@ public class ChessController extends MouseAdapter {
     private Consumer<String> moveAct;
     private Runnable clearMovesAct;
     private Runnable loadedMovesAct;
+    private LanMatch network;
+    private boolean localRed;
+    private boolean networkClosed;
 
     public ChessController(Board b, BoardPanel bp, Searcher s) {
         this.b = b;
@@ -46,6 +50,20 @@ public class ChessController extends MouseAdapter {
 
     public void setAgentMode(boolean on) {
         agentMode = on;
+    }
+
+    public void setNetworkMatch(LanMatch match) {
+        network = match;
+        localRed = match.isRed();
+    }
+
+    public void startNetwork() {
+        if (network != null) network.listen(line -> SwingUtilities.invokeLater(() -> networkMessage(line)), () -> SwingUtilities.invokeLater(this::networkDisconnected));
+    }
+
+    public void closeNetwork() {
+        networkClosed = true;
+        if (network != null) network.close();
     }
 
     @Override
@@ -71,7 +89,7 @@ public class ChessController extends MouseAdapter {
     }
 
     private void click(int r, int c) {
-        if (bp.res != 0 || thinking || ((ai || agentMode) && !b.Redturn)) return;//已经下完了，谁也别点
+        if (bp.res != 0 || thinking || ((ai || agentMode) && !b.Redturn) || (network != null && b.Redturn != localRed)) return;//已经下完了，谁也别点
 
         if (r == r0 && c == c0) {
             clear();
@@ -103,6 +121,7 @@ public class ChessController extends MouseAdapter {
 
         if (movetype <= 0) {
             recordMove(sp, eat, fr, fc, r, c);
+            if (network != null) sendNetwork("MOVE|" + fr + "|" + fc + "|" + r + "|" + c);
             clear();
             bp.state();//先算将军，再让动画 fire，免得标签用上一手的 jr
             bp.moveAnim(b.getPieceAt(r, c), eat, fr, fc, r, c);
@@ -132,6 +151,73 @@ public class ChessController extends MouseAdapter {
 
     public void retryAgent() {
         if (agentMode && !thinking && bp.res == 0 && !b.Redturn) moveAgent();
+    }
+
+    public void resignNetwork() {
+        if (network == null || bp.res != 0) return;
+        if (!sendNetwork("RESIGN")) return;
+        bp.end(localRed ? 2 : 1, "认输");
+    }
+
+    public void offerDrawNetwork() {
+        if (network == null || bp.res != 0) return;
+        if (!sendNetwork("DRAW")) return;
+        bp.tip("已向对方提出和棋");
+    }
+
+    private boolean sendNetwork(String message) {
+        try {
+            network.send(message);
+            return true;
+        } catch (Exception e) {
+            networkDisconnected();
+            return false;
+        }
+    }
+
+    private void networkMessage(String message) {
+        if (network == null || networkClosed || bp.res != 0) return;
+        if (message.startsWith("MOVE|")) applyNetworkMove(message);
+        else if (message.equals("RESIGN")) bp.end(localRed ? 1 : 2, "对方认输");
+        else if (message.equals("DRAW")) {
+            boolean accept = ModernUI.confirm(SwingUtilities.getWindowAncestor(bp), "和棋提议", "对方提出和棋，是否接受？");
+            boolean sent = sendNetwork(accept ? "DRAW_ACCEPT" : "DRAW_REJECT");
+            if (accept && sent) bp.end(3, null);
+        } else if (message.equals("DRAW_ACCEPT")) bp.end(3, null);
+        else if (message.equals("DRAW_REJECT")) bp.tip("对方拒绝和棋");
+        else bp.end(localRed ? 1 : 2, "收到无效的对局数据");
+    }
+
+    private void applyNetworkMove(String message) {
+        String[] p = message.split("\\|", -1);
+        if (p.length != 5 || b.Redturn == localRed) { bp.end(localRed ? 1 : 2, "对方走法数据无效"); return; }
+        int fr, fc, tr, tc;
+        try {
+            fr = Integer.parseInt(p[1]); fc = Integer.parseInt(p[2]);
+            tr = Integer.parseInt(p[3]); tc = Integer.parseInt(p[4]);
+        } catch (Exception e) {
+            bp.end(localRed ? 1 : 2, "对方走法数据无效");
+            return;
+        }
+        if (!b.isInside(fr, fc) || !b.isInside(tr, tc)) { bp.end(localRed ? 1 : 2, "对方走法数据无效"); return; }
+        Piece moved = b.getPieceAt(fr, fc);
+        Piece captured = b.getPieceAt(tr, tc);
+        int move = b.tryMove(fr, fc, tr, tc);
+        if (move > 0 || moved == null || moved.isRed() == localRed) { bp.end(localRed ? 1 : 2, "对方走法不合法"); return; }
+        recordMove(moved, captured, fr, fc, tr, tc);
+        if (captured != null) { rule60 = 0; ateCnt++; }
+        else rule60++;
+        searcher.output(rule60);
+        bp.state();
+        bp.moveAnim(b.getPieceAt(tr, tc), captured, fr, fc, tr, tc);
+        if (move == -2) bp.end(b.Redturn ? 2 : 1, "绝杀");
+        else if (move == -3) bp.end(b.Redturn ? 2 : 1, "困毙");
+    }
+
+    private void networkDisconnected() {
+        if (networkClosed || network == null || bp.res != 0) return;
+        networkClosed = true;
+        bp.end(localRed ? 1 : 2, "对方断开连接");
     }
 
     private void moveAgent() {
