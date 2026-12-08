@@ -45,7 +45,7 @@ public final class ChessFrame extends JFrame {
         moveModel = new DefaultListModel<>();
         moveList = new JList<>(moveModel);
         btn = ModernUI.button("重新开始", false);
-        agentBtn = ModernUI.button("请求 DeepSeek", false);
+        agentBtn = ModernUI.button("再次请求AI", false);
         saveBtn = ModernUI.button("存档", false);
         loadBtn = ModernUI.button("读档", false);
 
@@ -195,7 +195,9 @@ public final class ChessFrame extends JFrame {
         agentBtn.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
         agentBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
         agentBtn.setVisible(false);
-        agentBtn.addActionListener(e -> { if (agentAct != null) agentAct.run(); });
+        agentBtn.addActionListener(e -> {
+            if (agentAct != null) agentAct.run();
+        });
         box.add(agentBtn);
         box.add(Box.createHorizontalStrut(8));
 
@@ -211,14 +213,25 @@ public final class ChessFrame extends JFrame {
             archive.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
             archive.setAlignmentY(Component.CENTER_ALIGNMENT);
             archive.addMouseListener(new MouseAdapter() {
-                @Override public void mouseEntered(MouseEvent e) { archive.setForeground(Color.WHITE); }
-                @Override public void mouseExited(MouseEvent e) { archive.setForeground(CREAM); }
+                @Override
+                public void mouseEntered(MouseEvent e) {
+                    archive.setForeground(Color.WHITE);
+                }
+
+                @Override
+                public void mouseExited(MouseEvent e) {
+                    archive.setForeground(CREAM);
+                }
             });
             box.add(archive);
             box.add(Box.createHorizontalStrut(8));
         }
-        saveBtn.addActionListener(e -> { if (saveAct != null) saveAct.run(); });
-        loadBtn.addActionListener(e -> { if (loadAct != null) loadAct.run(); });
+        saveBtn.addActionListener(e -> {
+            if (saveAct != null) saveAct.run();
+        });
+        loadBtn.addActionListener(e -> {
+            if (loadAct != null) loadAct.run();
+        });
 
         // 认输 / 和棋
         String[] ns = {"认输", "和棋"};
@@ -307,9 +320,13 @@ public final class ChessFrame extends JFrame {
         playersLab.setText("红方：" + red + "  ·  黑方：" + black);
     }
 
-    public void setOnSave(Runnable r) { saveAct = r; }
+    public void setOnSave(Runnable r) {
+        saveAct = r;
+    }
 
-    public void setOnLoad(Runnable r) { loadAct = r; }
+    public void setOnLoad(Runnable r) {
+        loadAct = r;
+    }
 
     static final class RoundLabel extends JLabel {
         private static final long serialVersionUID = 1L;
