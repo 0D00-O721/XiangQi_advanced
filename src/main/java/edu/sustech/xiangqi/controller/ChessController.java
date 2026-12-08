@@ -4,15 +4,16 @@ import edu.sustech.xiangqi.model.Board;
 import edu.sustech.xiangqi.model.Piece;
 import edu.sustech.xiangqi.AccountStore;
 import edu.sustech.xiangqi.view.BoardPanel;
+import edu.sustech.xiangqi.view.ModernUI;
 import edu.sustech.xiangqi.search.Searcher;
 import edu.sustech.xiangqi.agent.DSplayer;
 
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
-import javax.swing.JOptionPane;
 import java.awt.Point;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
+import java.util.function.Consumer;
 
 // 鼠标点击和悬停
 public class ChessController extends MouseAdapter {
@@ -28,6 +29,9 @@ public class ChessController extends MouseAdapter {
     private int rule60 = 0;
 
     private int r0 = -1, c0 = -1;
+    private Consumer<String> moveAct;
+    private Runnable clearMovesAct;
+    private Runnable loadedMovesAct;
 
     public ChessController(Board b, BoardPanel bp, Searcher s) {
         this.b = b;
@@ -98,6 +102,7 @@ public class ChessController extends MouseAdapter {
         int movetype = b.tryMove(fr, fc, r, c);
 
         if (movetype <= 0) {
+            recordMove(sp, eat, fr, fc, r, c);
             clear();
             bp.state();//先算将军，再让动画 fire，免得标签用上一手的 jr
             bp.moveAnim(b.getPieceAt(r, c), eat, fr, fc, r, c);
@@ -156,11 +161,13 @@ public class ChessController extends MouseAdapter {
                     int fr = dsplayer.getFromRow(), fc = dsplayer.getFromCol();
                     int tr = dsplayer.getToRow(), tc = dsplayer.getToCol();
                     Piece eat = b.getPieceAt(tr, tc);
+                    Piece moved = b.getPieceAt(fr, fc);
                     int move = b.tryMove(fr, fc, tr, tc);
                     if (move > 0) {
                         bp.tip("DeepSeek 返回的走法已失效，可重试");
                         return;
                     }
+                    recordMove(moved, eat, fr, fc, tr, tc);
                     if (eat != null) {
                         rule60 = 0;
                         ateCnt++;
@@ -223,6 +230,7 @@ public class ChessController extends MouseAdapter {
                     bp.end(1, "电脑无棋可走");
                     return;
                 }
+                recordMove(p, AIeat, fr, fc, tr, tc);
                 bp.state();
                 bp.moveAnim(b.getPieceAt(tr, tc), null, fr, fc, tr, tc);
                 if (move == -2) bp.end(2, "绝杀");
@@ -250,16 +258,18 @@ public class ChessController extends MouseAdapter {
         c0 = -1;
         thinking = false;
         rule60 = 0;
+        ateCnt = 0;
         bp.resetState();
+        if (clearMovesAct != null) clearMovesAct.run();
     }
 
     public void save(String user) {
         if (user == null) return;
         try {
             AccountStore.save(user, b, rule60, ateCnt);
-            JOptionPane.showMessageDialog(bp, "棋局已保存", "存档", JOptionPane.INFORMATION_MESSAGE);
+            ModernUI.message(bp, "存档", "棋局已保存。再次存档会覆盖此账户的旧存档。", false);
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(bp, "存档失败：" + e.getMessage(), "存档", JOptionPane.ERROR_MESSAGE);
+            ModernUI.message(bp, "存档失败", e.getMessage(), true);
         }
     }
 
@@ -279,10 +289,25 @@ public class ChessController extends MouseAdapter {
             bp.resetState();
             bp.state();
             bp.repaint();
-            JOptionPane.showMessageDialog(bp, "棋局已读取", "读档", JOptionPane.INFORMATION_MESSAGE);
+            if (loadedMovesAct != null) loadedMovesAct.run();
+            ModernUI.message(bp, "读档", "棋局已读取。", false);
         } catch (Exception e) {
-            JOptionPane.showMessageDialog(bp, "读取失败：" + e.getMessage(), "读档", JOptionPane.ERROR_MESSAGE);
+            ModernUI.message(bp, "读取失败", e.getMessage(), true);
         }
+    }
+
+    public void setOnMove(Consumer<String> r) { moveAct = r; }
+
+    public void setOnClearMoves(Runnable r) { clearMovesAct = r; }
+
+    public void setOnLoadedMoves(Runnable r) { loadedMovesAct = r; }
+
+    private void recordMove(Piece moved, Piece captured, int fr, int fc, int tr, int tc) {
+        if (moveAct == null || moved == null) return;
+        String side = moved.isRed() ? "红方" : "黑方";
+        String text = side + "  " + moved.getName() + "  (" + (fr + 1) + "," + (fc + 1) + ") → (" + (tr + 1) + "," + (tc + 1) + ")";
+        if (captured != null) text += "  吃" + captured.getName();
+        moveAct.accept(text);
     }
 
 }

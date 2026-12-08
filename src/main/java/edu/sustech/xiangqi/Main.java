@@ -6,15 +6,16 @@ import edu.sustech.xiangqi.model.Board;
 import edu.sustech.xiangqi.search.Evaluate;
 import edu.sustech.xiangqi.search.Searcher;
 import edu.sustech.xiangqi.view.ChessFrame;
+import edu.sustech.xiangqi.view.ModernUI;
 
 import javax.swing.*;
 import java.awt.*;
 
 // 程序入口
 public class Main {
-    static final Color BG = new Color(38, 30, 24);
-    static final Color CREAM = new Color(240, 228, 205);
-    static final Color GOLD = new Color(196, 141, 56);
+    static final Color BG = new Color(31, 29, 32);
+    static final Color CREAM = new Color(241, 237, 229);
+    static final Color GOLD = new Color(197, 145, 77);
     //这里可以调整每个难度对应的搜索时间限制(下标从1开始)，并且至少保证搜索1024个节点
     static final int[] timeLimit = {0, 0, 10, 100, 400, 1000, 2500, 5000};
 
@@ -29,32 +30,33 @@ public class Main {
         p.setBackground(BG);
         p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
         JLabel title = new JLabel("中国象棋");
-        title.setFont(new Font("KaiTi", Font.BOLD, 38)); title.setForeground(CREAM); title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        title.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 36)); title.setForeground(CREAM); title.setAlignmentX(Component.CENTER_ALIGNMENT);
         p.add(Box.createVerticalStrut(56)); p.add(title); p.add(Box.createVerticalStrut(32));
         JButton login = button("登录"); JButton register = button("注册"); JButton guest = button("游客模式");
         p.add(login); p.add(Box.createVerticalStrut(12)); p.add(register); p.add(Box.createVerticalStrut(12)); p.add(guest);
         login.addActionListener(e -> account(f, false));
         register.addActionListener(e -> account(f, true));
         guest.addActionListener(e -> { f.dispose(); home(null); });
-        f.setContentPane(p); f.setSize(520, 390); f.setResizable(false); f.setLocationRelativeTo(null); f.setVisible(true);
+        ModernUI.window(f, p, "中国象棋 · 账户"); f.setSize(520, 390); ModernUI.round(f); f.setResizable(false); f.setLocationRelativeTo(null); f.setVisible(true);
     }
 
     static void account(JFrame f, boolean signup) {
         JDialog d = new JDialog(f, signup ? "创建账户" : "账户登录", true);
+        d.setUndecorated(true);
         JTextField name = new JTextField(18);
         JComboBox<String> accounts = new JComboBox<>(AccountStore.users().toArray(new String[0]));
-        accounts.setFont(new Font("KaiTi", Font.PLAIN, 15));
+        accounts.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14));
         accounts.setForeground(CREAM);
-        accounts.setBackground(new Color(74, 55, 38));
+        accounts.setBackground(ModernUI.BG);
         accounts.setFocusable(false);
         accounts.setBorder(BorderFactory.createLineBorder(new Color(112, 94, 72)));
         accounts.setRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
                 JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focus);
-                label.setFont(new Font("KaiTi", Font.PLAIN, 15));
+                label.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14));
                 label.setForeground(CREAM);
-                label.setBackground(selected ? new Color(112, 78, 46) : new Color(74, 55, 38));
+                label.setBackground(selected ? new Color(79, 69, 59) : ModernUI.PANEL);
                 label.setBorder(BorderFactory.createEmptyBorder(5, 7, 5, 7));
                 return label;
             }
@@ -63,29 +65,30 @@ public class Main {
         JPasswordField again = new JPasswordField(18);
         JTextField[] fields = signup ? new JTextField[]{name, pass, again} : new JTextField[]{name, pass};
         for (int i = 0; i < fields.length; i++) {
-            fields[i].setBackground(new Color(74, 55, 38));
+            fields[i].setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14));
+            fields[i].setBackground(ModernUI.BG);
             fields[i].setForeground(CREAM);
             fields[i].setCaretColor(CREAM);
-            fields[i].setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(112, 94, 72)), BorderFactory.createEmptyBorder(5, 7, 5, 7)));
+            fields[i].setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(75, 70, 72)), BorderFactory.createEmptyBorder(5, 7, 5, 7)));
         }
         JPanel form = new JPanel(new GridLayout(signup ? 3 : 2, 2, 10, 12));
-        form.setBackground(BG);
+        form.setBackground(ModernUI.PANEL);
         form.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
         JLabel n = accountLabel("用户名"); JLabel pw = accountLabel("密码");
         form.add(n); form.add(signup ? name : accounts); form.add(pw); form.add(pass);
         if (signup) { form.add(accountLabel("确认密码")); form.add(again); }
         JLabel error = accountLabel(" ");
         error.setForeground(new Color(218, 112, 88));
-        JButton ok = button(signup ? "创建并登录" : "登录");
-        JButton cancel = button("返回");
+        JButton ok = ModernUI.button(signup ? "创建并登录" : "登录", true);
+        JButton cancel = ModernUI.button("返回", false);
         JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0)); actions.setOpaque(false);
-        ok.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GOLD), BorderFactory.createEmptyBorder(7, 24, 7, 24)));
-        cancel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GOLD), BorderFactory.createEmptyBorder(7, 24, 7, 24)));
         actions.add(ok); actions.add(cancel);
-        JPanel root = new JPanel(new BorderLayout(0, 14)); root.setBackground(BG);
-        root.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(112, 94, 72)), BorderFactory.createEmptyBorder(20, 24, 20, 24)));
-        JLabel title = accountLabel(signup ? "新建棋手账户" : "欢迎回来"); title.setFont(new Font("KaiTi", Font.BOLD, 22));
-        root.add(title, BorderLayout.NORTH);
+        JPanel root = ModernUI.dialogPanel(new BorderLayout(0, 14));
+        JLabel title = accountLabel(signup ? "新建棋手账户" : "欢迎回来"); title.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 20));
+        JPanel titleBar = new JPanel(new BorderLayout()); titleBar.setOpaque(false);
+        JButton close = ModernUI.button("×", false); close.setPreferredSize(new Dimension(34, 30)); close.addActionListener(e -> d.dispose());
+        titleBar.add(title, BorderLayout.CENTER); titleBar.add(close, BorderLayout.EAST);
+        root.add(titleBar, BorderLayout.NORTH);
         JPanel center = new JPanel(new BorderLayout(0, 8)); center.setOpaque(false); center.add(form, BorderLayout.CENTER); center.add(error, BorderLayout.SOUTH);
         root.add(center, BorderLayout.CENTER); root.add(actions, BorderLayout.SOUTH);
         ok.addActionListener(e -> {
@@ -100,10 +103,10 @@ public class Main {
             d.dispose(); f.dispose(); home(user);
         });
         cancel.addActionListener(e -> d.dispose());
-        d.setContentPane(root); d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE); d.pack(); d.setResizable(false); d.setLocationRelativeTo(f); d.setVisible(true);
+        d.setContentPane(root); d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE); d.pack(); d.setMinimumSize(new Dimension(400, signup ? 260 : 220)); d.setResizable(false); ModernUI.round(d); d.setLocationRelativeTo(f); d.setVisible(true);
     }
 
-    static JLabel accountLabel(String s) { JLabel l = new JLabel(s); l.setFont(new Font("KaiTi", Font.PLAIN, 15)); l.setForeground(CREAM); return l; }
+    static JLabel accountLabel(String s) { JLabel l = new JLabel(s); l.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14)); l.setForeground(CREAM); return l; }
 
     static void home(String user) {
         JFrame f = new JFrame("中国象棋");
@@ -115,11 +118,11 @@ public class Main {
         box.setLayout(new BoxLayout(box, BoxLayout.Y_AXIS));
 
         JLabel title = new JLabel("中国象棋");
-        title.setFont(new Font("KaiTi", Font.BOLD, 42));
+        title.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 40));
         title.setForeground(CREAM);
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
         JLabel sub = new JLabel(user == null ? "游客模式 · 存档不可用" : "当前账户 · " + user);
-        sub.setFont(new Font("KaiTi", Font.PLAIN, 18));
+        sub.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 16));
         sub.setForeground(new Color(196, 161, 112));
         sub.setAlignmentX(Component.CENTER_ALIGNMENT);
         box.add(title);
@@ -130,18 +133,18 @@ public class Main {
         JButton ai = button("人机对弈");
         JButton agent = button("DeepSeek 对弈");
         JComboBox<String> depth = new JComboBox<>(new String[]{"入门 · 难度 1", "简单 · 难度 2", "标准 · 难度 3", "挑战 · 难度 4", "高手 · 难度 5", "大师 · 难度 6", "巅峰 · 难度 7"});
-        depth.setFont(new Font("KaiTi", Font.PLAIN, 15));
+        depth.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14));
         depth.setForeground(CREAM);
-        depth.setBackground(new Color(74, 55, 38));
+        depth.setBackground(ModernUI.PANEL);
         depth.setFocusable(false);
         depth.setBorder(BorderFactory.createLineBorder(GOLD));
         depth.setRenderer(new DefaultListCellRenderer() {
             @Override
             public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
                 JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focus);
-                label.setFont(new Font("KaiTi", Font.PLAIN, 15));
+                label.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14));
                 label.setForeground(CREAM);
-                label.setBackground(selected ? new Color(112, 78, 46) : new Color(74, 55, 38));
+                label.setBackground(selected ? new Color(79, 69, 59) : ModernUI.PANEL);
                 label.setBorder(BorderFactory.createEmptyBorder(5, 9, 5, 9));
                 return label;
             }
@@ -157,13 +160,12 @@ public class Main {
         box.add(Box.createVerticalStrut(14));
         box.add(agent);
         box.add(Box.createVerticalStrut(28));
-        JLabel note = new JLabel("红方先行 · 木纹棋盘 · 搜索算法与 DeepSeek 对战");
-        note.setFont(new Font("KaiTi", Font.PLAIN, 13));
+        JLabel note = new JLabel("红方先行 · 搜索算法与 DeepSeek 对战");
+        note.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
         note.setForeground(new Color(151, 130, 105));
         note.setAlignmentX(Component.CENTER_ALIGNMENT);
         box.add(note);
         JButton switchUser = button(user == null ? "返回账户入口" : "切换账户");
-        switchUser.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(112, 94, 72)), BorderFactory.createEmptyBorder(7, 28, 7, 28)));
         box.add(Box.createVerticalStrut(14));
         box.add(switchUser);
         switchUser.addActionListener(e -> { f.dispose(); welcome(); });
@@ -177,29 +179,26 @@ public class Main {
         });
         agent.addActionListener(e -> {
             if (!DSplayer.hasAPIkey()) {
-                JPasswordField key = new JPasswordField(24);
-                int ans = JOptionPane.showConfirmDialog(f, key, "输入 DeepSeek API Key", JOptionPane.OK_CANCEL_OPTION, JOptionPane.PLAIN_MESSAGE);
-                if (ans != JOptionPane.OK_OPTION || new String(key.getPassword()).trim().isEmpty()) return;
-                new DSplayer(new Board()).setAPIkey(new String(key.getPassword()).trim());
+                String key = ModernUI.password(f, "DeepSeek API Key", "输入 API Key 后开始对局。密钥只保存在本机。");
+                if (key == null || key.trim().isEmpty()) return;
+                new DSplayer(new Board()).setAPIkey(key.trim());
             }
             f.dispose();
             game(false, 2, true, user);
         });
         root.add(box);
-        f.setContentPane(root);
+        ModernUI.window(f, root, "中国象棋");
         f.setSize(620, 500);
+        ModernUI.round(f);
         f.setResizable(false);
         f.setLocationRelativeTo(null);
         f.setVisible(true);
     }
 
     static JButton button(String s) {
-        JButton b = new JButton(s);
-        b.setFont(new Font("KaiTi", Font.BOLD, 18));
-        b.setForeground(CREAM);
-        b.setBackground(new Color(74, 55, 38));
-        b.setFocusPainted(false);
-        b.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GOLD), BorderFactory.createEmptyBorder(10, 50, 10, 50)));
+        JButton b = ModernUI.button(s, true);
+        b.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 17));
+        b.setBorder(BorderFactory.createEmptyBorder(12, 40, 12, 40));
         b.setAlignmentX(Component.CENTER_ALIGNMENT);
         b.setCursor(new Cursor(Cursor.HAND_CURSOR));
         b.setMaximumSize(new Dimension(260, 50));
@@ -224,6 +223,10 @@ public class Main {
         String red = user == null ? "游客" : user;
         String black = agent ? "DeepSeek" : ai ? "搜索算法" : "本地玩家";
         frame.setPlayers(red, black);
+        frame.clearMoves();
+        controller.setOnMove(frame::addMove);
+        controller.setOnClearMoves(frame::clearMoves);
+        controller.setOnLoadedMoves(() -> frame.clearMoves("从存档载入，历史着法未保存"));
         frame.setOnSave(() -> controller.save(user));
         frame.setOnLoad(() -> controller.load(user));
         frame.getBoardPanel().addMouseListener(controller);
