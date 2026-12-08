@@ -7,8 +7,6 @@ import edu.sustech.xiangqi.search.Evaluate;
 import edu.sustech.xiangqi.search.Searcher;
 import edu.sustech.xiangqi.view.ChessFrame;
 import edu.sustech.xiangqi.view.ModernUI;
-import edu.sustech.xiangqi.net.LanLobby;
-import edu.sustech.xiangqi.net.LanMatch;
 
 import javax.swing.*;
 import java.awt.*;
@@ -134,9 +132,6 @@ public class Main {
         JButton pvp = button("双人对弈");
         JButton ai = button("人机对弈");
         JButton agent = button("DeepSeek 对弈");
-        JButton lan = button("Wi-Fi 局域网对战");
-        lan.setEnabled(user != null);
-        lan.setToolTipText(user == null ? "登录账户后可使用局域网对战" : "需连接指定 SUSTech Wi-Fi");
         JComboBox<String> depth = new JComboBox<>(new String[]{"入门 · 难度 1", "简单 · 难度 2", "标准 · 难度 3", "挑战 · 难度 4", "高手 · 难度 5", "大师 · 难度 6", "巅峰 · 难度 7"});
         depth.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14));
         depth.setForeground(CREAM);
@@ -164,8 +159,6 @@ public class Main {
         box.add(depth);
         box.add(Box.createVerticalStrut(14));
         box.add(agent);
-        box.add(Box.createVerticalStrut(12));
-        box.add(lan);
         box.add(Box.createVerticalStrut(28));
         JLabel note = new JLabel("红方先行 · 搜索算法与 DeepSeek 对战");
         note.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
@@ -193,10 +186,6 @@ public class Main {
             f.dispose();
             game(false, 2, true, user);
         });
-        lan.addActionListener(e -> new LanLobby(f, user, match -> {
-            f.dispose();
-            game(false, 2, false, user, match);
-        }).setVisible(true));
         root.add(box);
         ModernUI.window(f, root, "中国象棋");
         f.setSize(620, 560);
@@ -218,9 +207,7 @@ public class Main {
 
     static void game(boolean ai, int dep, boolean agent) { game(ai, dep, agent, null); }
 
-    static void game(boolean ai, int dep, boolean agent, String user) { game(ai, dep, agent, user, null); }
-
-    static void game(boolean ai, int dep, boolean agent, String user, LanMatch match) {
+    static void game(boolean ai, int dep, boolean agent, String user) {
         Board board = new Board();
         Evaluate evaluate = new Evaluate();
         Searcher searcher = new Searcher(board, evaluate);
@@ -232,16 +219,10 @@ public class Main {
         controller.setAgentMode(agent);
         frame.setAgentMode(agent);
         frame.setOnAgentRequest(controller::retryAgent);
-        frame.setArchiveUser(match == null ? user : null);
-        String red = match != null ? match.redUser() : user == null ? "游客" : user;
-        String black = match != null ? match.blackUser() : agent ? "DeepSeek" : ai ? "搜索算法" : "本地玩家";
+        frame.setArchiveUser(user);
+        String red = user == null ? "游客" : user;
+        String black = agent ? "DeepSeek" : ai ? "搜索算法" : "本地玩家";
         frame.setPlayers(red, black);
-        if (match != null) {
-            controller.setNetworkMatch(match);
-            frame.setNetworkMode(true);
-            frame.setOnNetworkResign(controller::resignNetwork);
-            frame.setOnNetworkDraw(controller::offerDrawNetwork);
-        }
         frame.clearMoves();
         controller.setOnMove(frame::addMove);
         controller.setOnClearMoves(frame::clearMoves);
@@ -252,10 +233,8 @@ public class Main {
         frame.getBoardPanel().addMouseMotionListener(controller);
         frame.setOnRestart(controller::restart);
         frame.setOnClose(() -> {
-            controller.closeNetwork();
             home(user);
         });
         frame.setVisible(true);
-        if (match != null) controller.startNetwork();
     }
 }

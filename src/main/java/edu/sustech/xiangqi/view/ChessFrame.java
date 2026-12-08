@@ -35,9 +35,6 @@ public final class ChessFrame extends JFrame {
     private Runnable closeAct;
     private Runnable saveAct;
     private Runnable loadAct;
-    private Runnable networkResignAct;
-    private Runnable networkDrawAct;
-    private boolean networkMode;
 
     public ChessFrame(Board b) {
         super("中国象棋");
@@ -271,11 +268,6 @@ public final class ChessFrame extends JFrame {
         String who = bp.b.Redturn ? "红方" : "黑方";
         String s = k == 0 ? who + "确认认输？" : "双方同意和棋？";
         if (!ModernUI.confirm(this, "确认操作", s)) return;
-        if (networkMode) {
-            if (k == 0 && networkResignAct != null) networkResignAct.run();
-            else if (k == 1 && networkDrawAct != null) networkDrawAct.run();
-            return;
-        }
         if (k == 0) bp.end(bp.b.Redturn ? 2 : 1, "认输");
         else bp.end(3, null);
     }
@@ -314,22 +306,6 @@ public final class ChessFrame extends JFrame {
     public void setPlayers(String red, String black) {
         playersLab.setText("红方：" + red + "  ·  黑方：" + black);
     }
-
-    public void setNetworkMode(boolean on) {
-        networkMode = on;
-        if (on) {
-            btn.setEnabled(false);
-            saveBtn.setEnabled(false);
-            loadBtn.setEnabled(false);
-            btn.setToolTipText("局域网对局不能单方面重开");
-            saveBtn.setToolTipText("局域网对局不支持单方存档");
-            loadBtn.setToolTipText("局域网对局不支持单方读档");
-        }
-    }
-
-    public void setOnNetworkResign(Runnable r) { networkResignAct = r; }
-
-    public void setOnNetworkDraw(Runnable r) { networkDrawAct = r; }
 
     public void setOnSave(Runnable r) { saveAct = r; }
 
