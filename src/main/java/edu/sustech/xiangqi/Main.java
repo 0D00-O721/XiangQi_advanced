@@ -2,6 +2,7 @@ package edu.sustech.xiangqi;
 
 import edu.sustech.xiangqi.controller.ChessController;
 import edu.sustech.xiangqi.agent.DSplayer;
+import edu.sustech.xiangqi.agent.McpServer;
 import edu.sustech.xiangqi.model.Board;
 import edu.sustech.xiangqi.search.Evaluate;
 import edu.sustech.xiangqi.search.Searcher;
@@ -22,7 +23,7 @@ public class Main {
     static final int[] timeLimit = {0, 0, 10, 100, 400, 1000, 2500, 5000};
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> welcome());
+        SwingUtilities.invokeLater(() -> { McpServer.setEnabled(true); welcome(); });
     }
 
     static void welcome() {
@@ -134,6 +135,8 @@ public class Main {
         JButton pvp = button("双人对弈");
         JButton ai = button("人机对弈");
         JButton agent = button("DeepSeek 对弈");
+        JButton codex = button("Codex Agent 对弈");
+        JButton settings = button("设置");
         JButton lan = button("Wi-Fi 局域网对战");
         lan.setEnabled(user != null);
         lan.setToolTipText(user == null ? "登录账户后可使用局域网对战" : "需连接指定 SUSTech Wi-Fi");
@@ -165,13 +168,17 @@ public class Main {
         box.add(Box.createVerticalStrut(14));
         box.add(agent);
         box.add(Box.createVerticalStrut(12));
+        box.add(codex);
+        box.add(Box.createVerticalStrut(12));
         box.add(lan);
         box.add(Box.createVerticalStrut(28));
-        JLabel note = new JLabel("红方先行 · 搜索算法与 DeepSeek 对战");
+        JLabel note = new JLabel(McpServer.isEnabled() ? "MCP 服务已开启 · 搜索算法与双 Agent 对战" : "红方先行 · 搜索算法与 DeepSeek 对战");
         note.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
         note.setForeground(new Color(151, 130, 105));
         note.setAlignmentX(Component.CENTER_ALIGNMENT);
         box.add(note);
+        box.add(Box.createVerticalStrut(12));
+        box.add(settings);
         JButton switchUser = button(user == null ? "返回账户入口" : "切换账户");
         box.add(Box.createVerticalStrut(14));
         box.add(switchUser);
@@ -193,13 +200,22 @@ public class Main {
             f.dispose();
             game(false, 2, true, user);
         });
+        codex.addActionListener(e -> {
+            if (!McpServer.isEnabled()) {
+                ModernUI.message(f, "MCP 服务已关闭", "请在设置中开启本机 MCP 工具服务后再启动 Codex Agent 对局。", true);
+                return;
+            }
+            f.dispose();
+            game(false, 2, false, user, null, true);
+        });
+        settings.addActionListener(e -> settings(f, note));
         lan.addActionListener(e -> new LanLobby(f, user, match -> {
             f.dispose();
             game(false, 2, false, user, match);
         }).setVisible(true));
         root.add(box);
         ModernUI.window(f, root, "中国象棋");
-        f.setSize(620, 560);
+        f.setSize(620, 700);
         ModernUI.round(f);
         f.setResizable(false);
         f.setLocationRelativeTo(null);
@@ -216,11 +232,51 @@ public class Main {
         return b;
     }
 
+    static void settings(JFrame owner, JLabel note) {
+        JDialog d = new JDialog(owner, "设置", Dialog.ModalityType.APPLICATION_MODAL);
+        d.setUndecorated(true);
+        JPanel root = ModernUI.dialogPanel(new BorderLayout(0, 18));
+        JPanel heading = new JPanel(new BorderLayout()); heading.setOpaque(false);
+        JLabel title = accountLabel("对局与 MCP 设置"); title.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 19));
+        JButton close = ModernUI.button("×", false); close.setPreferredSize(new Dimension(38, 32)); close.setBorder(BorderFactory.createEmptyBorder()); close.addActionListener(e -> d.dispose());
+        heading.add(title, BorderLayout.CENTER); heading.add(close, BorderLayout.EAST);
+        JCheckBox mcp = new JCheckBox("开启本机 MCP 工具服务");
+        mcp.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14));
+        mcp.setForeground(CREAM);
+        mcp.setOpaque(false);
+        mcp.setFocusPainted(false);
+        mcp.setSelected(McpServer.isEnabled());
+        JLabel endpoint = accountLabel("Codex MCP 端点： http://127.0.0.1:8765/mcp");
+        JLabel status = accountLabel(McpServer.getAgentStatus());
+        status.setForeground(ModernUI.MUTED);
+        JPanel center = new JPanel(new GridLayout(3, 1, 0, 9)); center.setOpaque(false);
+        center.add(mcp); center.add(endpoint); center.add(status);
+        JButton done = ModernUI.button("完成", true);
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.RIGHT, 0, 0)); actions.setOpaque(false); actions.add(done);
+        done.addActionListener(e -> d.dispose());
+        mcp.addActionListener(e -> {
+            boolean ok = McpServer.setEnabled(mcp.isSelected());
+            if (!ok) {
+                mcp.setSelected(false);
+                status.setText("无法启动 MCP 服务，请检查 8765 端口是否被占用。");
+                status.setForeground(new Color(232, 139, 119));
+            } else {
+                status.setText(mcp.isSelected() ? "MCP 工具服务已开启。" : "MCP 工具服务已关闭。");
+                status.setForeground(ModernUI.MUTED);
+            }
+            note.setText(McpServer.isEnabled() ? "MCP 服务已开启 · 搜索算法与双 Agent 对战" : "红方先行 · 搜索算法与 DeepSeek 对战");
+        });
+        root.add(heading, BorderLayout.NORTH); root.add(center, BorderLayout.CENTER); root.add(actions, BorderLayout.SOUTH);
+        d.setContentPane(root); d.pack(); d.setMinimumSize(new Dimension(480, 230)); d.setResizable(false); ModernUI.round(d); d.setLocationRelativeTo(owner); d.setVisible(true);
+    }
+
     static void game(boolean ai, int dep, boolean agent) { game(ai, dep, agent, null); }
 
     static void game(boolean ai, int dep, boolean agent, String user) { game(ai, dep, agent, user, null); }
 
-    static void game(boolean ai, int dep, boolean agent, String user, LanMatch match) {
+    static void game(boolean ai, int dep, boolean agent, String user, LanMatch match) { game(ai, dep, agent, user, match, false); }
+
+    static void game(boolean ai, int dep, boolean agent, String user, LanMatch match, boolean codex) {
         Board board = new Board();
         Evaluate evaluate = new Evaluate();
         Searcher searcher = new Searcher(board, evaluate);
@@ -230,11 +286,13 @@ public class Main {
         ChessController controller = new ChessController(board, frame.getBoardPanel(), searcher);
         controller.setAI(ai);
         controller.setAgentMode(agent);
+        controller.setCodexMode(codex);
         frame.setAgentMode(agent);
+        frame.setCodexMode(codex);
         frame.setOnAgentRequest(controller::retryAgent);
         frame.setArchiveUser(match == null ? user : null);
         String red = match != null ? match.redUser() : user == null ? "游客" : user;
-        String black = match != null ? match.blackUser() : agent ? "DeepSeek" : ai ? "搜索算法" : "本地玩家";
+        String black = match != null ? match.blackUser() : codex ? "Codex Agent" : agent ? "DeepSeek" : ai ? "搜索算法" : "本地玩家";
         frame.setPlayers(red, black);
         if (match != null) {
             controller.setNetworkMatch(match);
@@ -251,7 +309,10 @@ public class Main {
         frame.getBoardPanel().addMouseListener(controller);
         frame.getBoardPanel().addMouseMotionListener(controller);
         frame.setOnRestart(controller::restart);
+        McpServer.setGame(codex ? board : null, codex ? controller : null);
         frame.setOnClose(() -> {
+            McpServer.setGame(null, null);
+            controller.close();
             controller.closeNetwork();
             home(user);
         });
