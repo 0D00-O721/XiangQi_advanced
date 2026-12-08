@@ -161,7 +161,7 @@ public class ChessController extends MouseAdapter {
                 bp.setThinking(false);
                 try {
                     if (dsmove == -1) {
-                        ModernUI.message(bp, "DeepSeek 配置", "未设置APIkey，请设置APIkey后重新请求", true);
+                        ModernUI.message(bp, "DeepSeek 配置", "APIkey异常，请重新设置APIkey后再请求", true);
                         return;
                     }
                     if (dsmove == -2) {

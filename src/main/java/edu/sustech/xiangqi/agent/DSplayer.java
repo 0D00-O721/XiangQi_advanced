@@ -144,6 +144,14 @@ public class DSplayer {
         return showBoard.toString();
     }
 
+    private boolean isAPIkeyOK(String resbody) {
+        String mod = "{\"error\":{\"message\":\"Authentication Fails, Your api key:";
+        for (int i = 0; i < mod.length(); i++) {
+            if (resbody.charAt(i) != mod.charAt(i)) return true;
+        }
+        return false;
+    }
+
     private int getMove(String resbody) {
         //匹配寻找正文内容
         String mod = "\"content\":\"";
@@ -181,7 +189,7 @@ public class DSplayer {
 
         //循环发送请求以应对失败问题，最多发送3次.
         for (int k = 1; k <= 3; k++) {
-            String content = "现在你是" +
+            String content = "你需要下中国象棋。你是" +
                     character +
                     "\n**你需要依据我给你的棋盘来告诉我下一步怎么走。\n棋盘如下(10行9列)：\n" +
                     showBoard +
@@ -225,6 +233,8 @@ public class DSplayer {
                 HttpResponse<String> DSresponse = client.send(request, HttpResponse.BodyHandlers.ofString());
                 String resbody = DSresponse.body();
                 System.out.printf("服务器返回的内容(%d): %s\n", k, resbody);
+                //判断API key是否正常
+                if (!isAPIkeyOK(resbody)) return -1;
                 //提取走法
                 int DSmove = getMove(resbody);
                 //判断是否是合法答案
