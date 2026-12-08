@@ -7,6 +7,7 @@ import edu.sustech.xiangqi.view.BoardPanel;
 import edu.sustech.xiangqi.view.ModernUI;
 import edu.sustech.xiangqi.search.Searcher;
 import edu.sustech.xiangqi.agent.DSplayer;
+import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
 import java.awt.Point;
 import java.awt.event.MouseAdapter;
