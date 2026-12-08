@@ -294,19 +294,8 @@ public final class ChessFrame extends JFrame {
 
     public void setAgentMode(boolean on) {
         agentBtn.setVisible(on);
-        agentBtn.setText("请求 DeepSeek");
         pack();
         setLocationRelativeTo(null);
-    }
-
-    public void setCodexMode(boolean on) {
-        if (on) {
-            agentBtn.setText("重试 Codex Agent");
-            agentBtn.setVisible(true);
-            agentBtn.setToolTipText("黑方回合可重新请求 Codex Agent");
-            pack();
-            setLocationRelativeTo(null);
-        }
     }
 
     public void setOnAgentRequest(Runnable r) {
