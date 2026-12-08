@@ -19,10 +19,93 @@ public class Main {
     static final int[] timeLimit = {0, 0, 10, 100, 400, 1000, 2500, 5000};
 
     public static void main(String[] args) {
-        SwingUtilities.invokeLater(() -> home());
+        SwingUtilities.invokeLater(() -> welcome());
     }
 
-    static void home() {
+    static void welcome() {
+        JFrame f = new JFrame("中国象棋 · 账户");
+        f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
+        JPanel p = new JPanel();
+        p.setBackground(BG);
+        p.setLayout(new BoxLayout(p, BoxLayout.Y_AXIS));
+        JLabel title = new JLabel("中国象棋");
+        title.setFont(new Font("KaiTi", Font.BOLD, 38)); title.setForeground(CREAM); title.setAlignmentX(Component.CENTER_ALIGNMENT);
+        p.add(Box.createVerticalStrut(56)); p.add(title); p.add(Box.createVerticalStrut(32));
+        JButton login = button("登录"); JButton register = button("注册"); JButton guest = button("游客模式");
+        p.add(login); p.add(Box.createVerticalStrut(12)); p.add(register); p.add(Box.createVerticalStrut(12)); p.add(guest);
+        login.addActionListener(e -> account(f, false));
+        register.addActionListener(e -> account(f, true));
+        guest.addActionListener(e -> { f.dispose(); home(null); });
+        f.setContentPane(p); f.setSize(520, 390); f.setResizable(false); f.setLocationRelativeTo(null); f.setVisible(true);
+    }
+
+    static void account(JFrame f, boolean signup) {
+        JDialog d = new JDialog(f, signup ? "创建账户" : "账户登录", true);
+        JTextField name = new JTextField(18);
+        JComboBox<String> accounts = new JComboBox<>(AccountStore.users().toArray(new String[0]));
+        accounts.setFont(new Font("KaiTi", Font.PLAIN, 15));
+        accounts.setForeground(CREAM);
+        accounts.setBackground(new Color(74, 55, 38));
+        accounts.setFocusable(false);
+        accounts.setBorder(BorderFactory.createLineBorder(new Color(112, 94, 72)));
+        accounts.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean selected, boolean focus) {
+                JLabel label = (JLabel) super.getListCellRendererComponent(list, value, index, selected, focus);
+                label.setFont(new Font("KaiTi", Font.PLAIN, 15));
+                label.setForeground(CREAM);
+                label.setBackground(selected ? new Color(112, 78, 46) : new Color(74, 55, 38));
+                label.setBorder(BorderFactory.createEmptyBorder(5, 7, 5, 7));
+                return label;
+            }
+        });
+        JPasswordField pass = new JPasswordField(18);
+        JPasswordField again = new JPasswordField(18);
+        JTextField[] fields = signup ? new JTextField[]{name, pass, again} : new JTextField[]{name, pass};
+        for (int i = 0; i < fields.length; i++) {
+            fields[i].setBackground(new Color(74, 55, 38));
+            fields[i].setForeground(CREAM);
+            fields[i].setCaretColor(CREAM);
+            fields[i].setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(112, 94, 72)), BorderFactory.createEmptyBorder(5, 7, 5, 7)));
+        }
+        JPanel form = new JPanel(new GridLayout(signup ? 3 : 2, 2, 10, 12));
+        form.setBackground(BG);
+        form.setBorder(BorderFactory.createEmptyBorder(4, 8, 4, 8));
+        JLabel n = accountLabel("用户名"); JLabel pw = accountLabel("密码");
+        form.add(n); form.add(signup ? name : accounts); form.add(pw); form.add(pass);
+        if (signup) { form.add(accountLabel("确认密码")); form.add(again); }
+        JLabel error = accountLabel(" ");
+        error.setForeground(new Color(218, 112, 88));
+        JButton ok = button(signup ? "创建并登录" : "登录");
+        JButton cancel = button("返回");
+        JPanel actions = new JPanel(new FlowLayout(FlowLayout.CENTER, 12, 0)); actions.setOpaque(false);
+        ok.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GOLD), BorderFactory.createEmptyBorder(7, 24, 7, 24)));
+        cancel.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(GOLD), BorderFactory.createEmptyBorder(7, 24, 7, 24)));
+        actions.add(ok); actions.add(cancel);
+        JPanel root = new JPanel(new BorderLayout(0, 14)); root.setBackground(BG);
+        root.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(112, 94, 72)), BorderFactory.createEmptyBorder(20, 24, 20, 24)));
+        JLabel title = accountLabel(signup ? "新建棋手账户" : "欢迎回来"); title.setFont(new Font("KaiTi", Font.BOLD, 22));
+        root.add(title, BorderLayout.NORTH);
+        JPanel center = new JPanel(new BorderLayout(0, 8)); center.setOpaque(false); center.add(form, BorderLayout.CENTER); center.add(error, BorderLayout.SOUTH);
+        root.add(center, BorderLayout.CENTER); root.add(actions, BorderLayout.SOUTH);
+        ok.addActionListener(e -> {
+            char[] secret = pass.getPassword();
+            if (signup && !java.util.Arrays.equals(secret, again.getPassword())) { error.setText("两次密码不一致"); return; }
+            String user = signup ? name.getText().trim() : (String) accounts.getSelectedItem();
+            if (!signup && user == null) { error.setText("本机还没有账户，请先注册"); return; }
+            if (signup) {
+                String message = AccountStore.register(name.getText(), secret);
+                if (message != null) { error.setText(message); return; }
+            } else if (!AccountStore.login(user, secret)) { error.setText("用户名或密码错误"); return; }
+            d.dispose(); f.dispose(); home(user);
+        });
+        cancel.addActionListener(e -> d.dispose());
+        d.setContentPane(root); d.setDefaultCloseOperation(JDialog.DISPOSE_ON_CLOSE); d.pack(); d.setResizable(false); d.setLocationRelativeTo(f); d.setVisible(true);
+    }
+
+    static JLabel accountLabel(String s) { JLabel l = new JLabel(s); l.setFont(new Font("KaiTi", Font.PLAIN, 15)); l.setForeground(CREAM); return l; }
+
+    static void home(String user) {
         JFrame f = new JFrame("中国象棋");
         f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         JPanel root = new JPanel(new GridBagLayout());
@@ -35,7 +118,7 @@ public class Main {
         title.setFont(new Font("KaiTi", Font.BOLD, 42));
         title.setForeground(CREAM);
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel sub = new JLabel("楚河 · 汉界");
+        JLabel sub = new JLabel(user == null ? "游客模式 · 存档不可用" : "当前账户 · " + user);
         sub.setFont(new Font("KaiTi", Font.PLAIN, 18));
         sub.setForeground(new Color(196, 161, 112));
         sub.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -79,13 +162,18 @@ public class Main {
         note.setForeground(new Color(151, 130, 105));
         note.setAlignmentX(Component.CENTER_ALIGNMENT);
         box.add(note);
+        JButton switchUser = button(user == null ? "返回账户入口" : "切换账户");
+        switchUser.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(112, 94, 72)), BorderFactory.createEmptyBorder(7, 28, 7, 28)));
+        box.add(Box.createVerticalStrut(14));
+        box.add(switchUser);
+        switchUser.addActionListener(e -> { f.dispose(); welcome(); });
         pvp.addActionListener(e -> {
             f.dispose();
-            game(false, 2, false);
+            game(false, 2, false, user);
         });
         ai.addActionListener(e -> {
             f.dispose();
-            game(true, depth.getSelectedIndex() + 1, false);
+            game(true, depth.getSelectedIndex() + 1, false, user);
         });
         agent.addActionListener(e -> {
             if (!DSplayer.hasAPIkey()) {
@@ -95,7 +183,7 @@ public class Main {
                 new DSplayer(new Board()).setAPIkey(new String(key.getPassword()).trim());
             }
             f.dispose();
-            game(false, 2, true);
+            game(false, 2, true, user);
         });
         root.add(box);
         f.setContentPane(root);
@@ -118,7 +206,9 @@ public class Main {
         return b;
     }
 
-    static void game(boolean ai, int dep, boolean agent) {
+    static void game(boolean ai, int dep, boolean agent) { game(ai, dep, agent, null); }
+
+    static void game(boolean ai, int dep, boolean agent, String user) {
         Board board = new Board();
         Evaluate evaluate = new Evaluate();
         Searcher searcher = new Searcher(board, evaluate);
@@ -130,11 +220,17 @@ public class Main {
         controller.setAgentMode(agent);
         frame.setAgentMode(agent);
         frame.setOnAgentRequest(controller::retryAgent);
+        frame.setArchiveUser(user);
+        String red = user == null ? "游客" : user;
+        String black = agent ? "DeepSeek" : ai ? "搜索算法" : "本地玩家";
+        frame.setPlayers(red, black);
+        frame.setOnSave(() -> controller.save(user));
+        frame.setOnLoad(() -> controller.load(user));
         frame.getBoardPanel().addMouseListener(controller);
         frame.getBoardPanel().addMouseMotionListener(controller);
         frame.setOnRestart(controller::restart);
         frame.setOnClose(() -> {
-            home();
+            home(user);
         });
         frame.setVisible(true);
     }

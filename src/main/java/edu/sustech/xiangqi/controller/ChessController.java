@@ -2,12 +2,14 @@ package edu.sustech.xiangqi.controller;
 
 import edu.sustech.xiangqi.model.Board;
 import edu.sustech.xiangqi.model.Piece;
+import edu.sustech.xiangqi.AccountStore;
 import edu.sustech.xiangqi.view.BoardPanel;
 import edu.sustech.xiangqi.search.Searcher;
 import edu.sustech.xiangqi.agent.DSplayer;
 
 import javax.swing.SwingUtilities;
 import javax.swing.SwingWorker;
+import javax.swing.JOptionPane;
 import java.awt.Point;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -249,6 +251,37 @@ public class ChessController extends MouseAdapter {
         thinking = false;
         rule60 = 0;
         bp.resetState();
+    }
+
+    public void save(String user) {
+        if (user == null) return;
+        try {
+            AccountStore.save(user, b);
+            JOptionPane.showMessageDialog(bp, "棋局已保存", "存档", JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(bp, "存档失败：" + e.getMessage(), "存档", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    public void load(String user) {
+        if (user == null || thinking) return;
+        try {
+            Board saved = AccountStore.load(user);
+            for (int r = 0; r < Board.ROWS; r++)
+                for (int c = 0; c < Board.COLS; c++) b.setPieces(r, c, saved.getPieceAt(r, c));
+            b.Redturn = saved.Redturn;
+            r0 = -1;
+            c0 = -1;
+            rule60 = 0;
+            ateCnt = 0;
+            searcher.output(0);
+            bp.resetState();
+            bp.state();
+            bp.repaint();
+            JOptionPane.showMessageDialog(bp, "棋局已读取", "读档", JOptionPane.INFORMATION_MESSAGE);
+        } catch (Exception e) {
+            JOptionPane.showMessageDialog(bp, "读取失败：" + e.getMessage(), "读档", JOptionPane.ERROR_MESSAGE);
+        }
     }
 
 }

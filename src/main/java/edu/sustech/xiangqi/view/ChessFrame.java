@@ -21,18 +21,26 @@ public final class ChessFrame extends JFrame {
 
     private final BoardPanel bp;
     private final RoundLabel lab;
+    private final JLabel playersLab;
     private final JButton btn;
     private final JButton agentBtn;
+    private final JButton saveBtn;
+    private final JButton loadBtn;
     private Runnable act;
     private Runnable agentAct;
     private Runnable closeAct;
+    private Runnable saveAct;
+    private Runnable loadAct;
 
     public ChessFrame(Board b) {
         super("中国象棋");
         bp = new BoardPanel(b);
         lab = new RoundLabel("红方走棋");
+        playersLab = new JLabel("红方：游客  ·  黑方：本地玩家");
         btn = new JButton("重新开始");
         agentBtn = new JButton("请求 DeepSeek");
+        saveBtn = new JButton("存档");
+        loadBtn = new JButton("读档");
 
         JPanel root = new JPanel(new BorderLayout());
         root.setBackground(new Color(38, 30, 24));
@@ -70,6 +78,10 @@ public final class ChessFrame extends JFrame {
         lab.setBorder(BorderFactory.createEmptyBorder(7, 14, 7, 14));
         lab.setPreferredSize(new Dimension(126, 29));//文字长短不跳动
         lab.setAlignmentY(Component.CENTER_ALIGNMENT);
+
+        playersLab.setFont(BoardPanel.kai(Font.PLAIN, 14));
+        playersLab.setForeground(new Color(196, 161, 112));
+        playersLab.setBorder(BorderFactory.createEmptyBorder(6, 2, 6, 2));
 
         btn.setFont(BoardPanel.kai(Font.PLAIN, 13));
         btn.setForeground(CREAM);
@@ -114,6 +126,27 @@ public final class ChessFrame extends JFrame {
         box.add(agentBtn);
         box.add(Box.createHorizontalStrut(8));
 
+        JButton[] archiveButtons = {saveBtn, loadBtn};
+        for (int i = 0; i < archiveButtons.length; i++) {
+            JButton archive = archiveButtons[i];
+            archive.setFont(BoardPanel.kai(Font.PLAIN, 13));
+            archive.setForeground(CREAM);
+            archive.setFocusPainted(false);
+            archive.setContentAreaFilled(false);
+            archive.setOpaque(false);
+            archive.setCursor(new Cursor(Cursor.HAND_CURSOR));
+            archive.setBorder(BorderFactory.createCompoundBorder(BorderFactory.createLineBorder(new Color(112, 94, 72), 1, true), BorderFactory.createEmptyBorder(5, 11, 5, 11)));
+            archive.setAlignmentY(Component.CENTER_ALIGNMENT);
+            archive.addMouseListener(new MouseAdapter() {
+                @Override public void mouseEntered(MouseEvent e) { archive.setForeground(Color.WHITE); }
+                @Override public void mouseExited(MouseEvent e) { archive.setForeground(CREAM); }
+            });
+            box.add(archive);
+            box.add(Box.createHorizontalStrut(8));
+        }
+        saveBtn.addActionListener(e -> { if (saveAct != null) saveAct.run(); });
+        loadBtn.addActionListener(e -> { if (loadAct != null) loadAct.run(); });
+
         // 认输 / 和棋
         String[] ns = {"认输", "和棋"};
         for (int i = 0; i < ns.length; i++) {
@@ -146,6 +179,7 @@ public final class ChessFrame extends JFrame {
         }
         box.add(btn);
         head.add(box, BorderLayout.EAST);
+        head.add(playersLab, BorderLayout.WEST);
         return head;
     }
 
@@ -231,6 +265,23 @@ public final class ChessFrame extends JFrame {
     public void setOnAgentRequest(Runnable r) {
         agentAct = r;
     }
+
+    public void setArchiveUser(String user) {
+        saveBtn.setEnabled(user != null);
+        loadBtn.setEnabled(user != null);
+        if (user == null) {
+            saveBtn.setToolTipText("登录后可保存棋局");
+            loadBtn.setToolTipText("登录后可读取棋局");
+        }
+    }
+
+    public void setPlayers(String red, String black) {
+        playersLab.setText("红方：" + red + "  ·  黑方：" + black);
+    }
+
+    public void setOnSave(Runnable r) { saveAct = r; }
+
+    public void setOnLoad(Runnable r) { loadAct = r; }
 
     static final class RoundLabel extends JLabel {
         private static final long serialVersionUID = 1L;
