@@ -98,8 +98,8 @@ public class AccountStore {
     }
 
     private static void haveAccount(String name) throws Exception {
-        if (users().contains(name.toLowerCase())) {
-            return;
+        for (String user : users()) {
+            if (user.equalsIgnoreCase(name)) return;
         }
         throw new Exception("Denied: 账户无权限");
     }
