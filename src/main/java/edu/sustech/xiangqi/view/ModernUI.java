@@ -98,8 +98,17 @@ public class ModernUI {
     public static void scroll(JScrollPane pane) {
         pane.setBorder(BorderFactory.createLineBorder(new Color(71, 66, 67)));
         pane.getViewport().setBackground(BG);
-        JScrollBar bar = pane.getVerticalScrollBar();
-        bar.setPreferredSize(new Dimension(10, 0));
+        //同时美化垂直和水平滚动条
+        styleBar(pane.getVerticalScrollBar(), true);
+        styleBar(pane.getHorizontalScrollBar(), false);
+    }
+
+    private static void styleBar(JScrollBar bar, boolean vertical) {
+        if (vertical) {
+            bar.setPreferredSize(new Dimension(10, 0));
+        } else {
+            bar.setPreferredSize(new Dimension(0, 10)); // 横向滚动条高度
+        }
         bar.setUnitIncrement(18);
         bar.setOpaque(false);
         bar.setUI(new BasicScrollBarUI() {
@@ -123,9 +132,14 @@ public class ModernUI {
             protected void paintThumb(Graphics g, JComponent c, Rectangle r) {
                 if (r.isEmpty() || !scrollbar.isEnabled()) return;
                 Graphics2D g2 = (Graphics2D) g.create();
-                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
-                g2.setColor(isDragging ? ACCENT : isThumbRollover() ? new Color(143, 128, 112) : thumbColor);
-                g2.fillRoundRect(r.x + 2, r.y + 2, Math.max(2, r.width - 4), Math.max(8, r.height - 4), 8, 8);
+                g2.setRenderingHint(RenderingHints.KEY_ANTIALIASING,
+                        RenderingHints.VALUE_ANTIALIAS_ON);
+                g2.setColor(isDragging ? ACCENT
+                        : isThumbRollover() ? new Color(143, 128, 112)
+                        : thumbColor);
+                g2.fillRoundRect(r.x + 2, r.y + 2,
+                        Math.max(2, r.width - 4),
+                        Math.max(8, r.height - 4), 8, 8);
                 g2.dispose();
             }
 

@@ -2,13 +2,14 @@ package edu.sustech.xiangqi.search;
 
 //info:搜索函数(注：只能开一个该对象)
 
-import edu.sustech.xiangqi.controller.ChessController;
 import edu.sustech.xiangqi.model.Board;
 import edu.sustech.xiangqi.model.Piece;
+import edu.sustech.xiangqi.view.ScoreChart;
 
 public class Searcher {
     private static Board board;
     private static Evaluate evaluator;
+    private static ScoreChart chart;
     private int fromRow = 0;
     private int fromCol = 0;
     private int toRow = 0;
@@ -89,6 +90,10 @@ public class Searcher {
 
     public void setToCol(int toCol) {
         this.toCol = toCol;
+    }
+
+    public static void setChart(ScoreChart chart2) {
+        chart = chart2;
     }
 
     public Searcher(Board board, Evaluate evaluate) {
@@ -439,7 +444,21 @@ public class Searcher {
         nodes = 1;
     }
 
+    //输出估值
     public void output(int rule60) {
-        System.out.printf("移动成功！当前局面评分(正红负黑): %d\n", evaluator.evaluate(board, rule60));
+        int score = evaluator.evaluate(board, rule60);
+        System.out.printf("移动成功！当前局面评分(正红负黑): %d\n", score);
+        chart.addScore(score);
+    }
+
+    //设置零位置图表
+    public void startChart(int rule60) {
+        int score = evaluator.evaluate(board, rule60);
+        chart.addScore(score, true);
+    }
+
+    //清空优势折线图
+    public void clearScoreChart() {
+        chart.clearScore();
     }
 }

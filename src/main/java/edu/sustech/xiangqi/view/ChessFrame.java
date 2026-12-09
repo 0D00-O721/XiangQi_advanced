@@ -1,8 +1,10 @@
 package edu.sustech.xiangqi.view;
 
 import edu.sustech.xiangqi.model.Board;
+import edu.sustech.xiangqi.search.Searcher;
 
 import javax.swing.*;
+import javax.swing.border.Border;
 import java.awt.*;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
@@ -13,21 +15,28 @@ import java.awt.event.WindowEvent;
 public final class ChessFrame extends JFrame {
     private static final long serialVersionUID = 1L;
 
+    //颜色预设
     static final Color CREAM = ModernUI.TEXT;
     static final Color RC = new Color(150, 62, 55);
     static final Color KC = new Color(67, 69, 75);
     static final Color JC = new Color(161, 95, 49);
     static final Color GC = new Color(91, 82, 68);
 
+    //面板层
     private final BoardPanel bp;
+    //优势曲线面板
+    private final ScoreChart chart = new ScoreChart();
+    //文字标签
     private final RoundLabel lab;
     private static RoundLabel dsReply;
     private JLabel dsIcon;
     private final JLabel playersLab;
     private final JLabel moveCountLab;
+    //步数显示
     private final DefaultListModel<String> moveModel;
     private final JList<String> moveList;
     private int moveCount;
+    //按钮及行为
     private final JButton btn;
     private final JButton agentBtn;
     private final JButton saveBtn;
@@ -47,7 +56,7 @@ public final class ChessFrame extends JFrame {
         bp = new BoardPanel(b);
         lab = new RoundLabel("红方走棋");
         dsReply = new RoundLabel("请红方下棋~");
-        playersLab = new JLabel("红方：游客  ·  黑方：本地玩家");
+        playersLab = new JLabel("[红方] 游客  vs  [黑方] 本地玩家");
         moveCountLab = new JLabel("0 步");
         moveModel = new DefaultListModel<>();
         moveList = new JList<>(moveModel);
@@ -58,14 +67,15 @@ public final class ChessFrame extends JFrame {
         setAPIkey = ModernUI.button("配置API-key", true);
         setCharacter = ModernUI.button("配置AI人设", true);
 
+        //面板层：root顶部面板 subRoot：DS对战专属面板
         JPanel root = new JPanel(new BorderLayout());
         JPanel subRoot = new JPanel(new BorderLayout());
+        //subRoot设置
         subRoot.add(top(), BorderLayout.NORTH);     // 顶部面板的第一行
         subRoot.add(subTop(), BorderLayout.SOUTH);  // 顶部面板的第二行
-
         subRoot.setBackground(ModernUI.BG);
         subRoot.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 8));
-
+        //root设置
         root.setBackground(ModernUI.BG);
         root.setBorder(BorderFactory.createEmptyBorder(0, 8, 32, 18));
         root.add(subRoot, BorderLayout.NORTH);
@@ -80,7 +90,7 @@ public final class ChessFrame extends JFrame {
                 if (closeAct != null) closeAct.run();
             }
         });
-        ModernUI.window(this, root, "中国象棋 · 对局");
+        ModernUI.window(this, root, "对局");
         pack();
         ModernUI.round(this);
         setResizable(false);
@@ -91,7 +101,29 @@ public final class ChessFrame extends JFrame {
         clearMoves();
     }
 
+    public void setScore(int score) {
+        chart.addScore(score);
+    }
+
+    //info：统一按钮样式设置: 文字颜色、焦点虚线框、是否有背景、上下左右边距
+    private void setButton(JButton jb, int fontSize, Color color, boolean isFocusPaint, boolean isBackFill, int top, int left, int bottom, int right) {
+        jb.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, fontSize));
+        jb.setForeground(color);
+        jb.setFocusPainted(isFocusPaint);
+        jb.setContentAreaFilled(isBackFill);
+        jb.setOpaque(isBackFill);
+        jb.setCursor(new Cursor(Cursor.HAND_CURSOR));
+        jb.setBorder(BorderFactory.createEmptyBorder(top, left, bottom, right));
+        jb.setAlignmentY(Component.CENTER_ALIGNMENT);
+    }
+
+    //info：走法记录面板渲染
     private JPanel historyPanel() {
+        //右侧主面板
+        JPanel right = new JPanel(new GridBagLayout());
+        right.setOpaque(false);
+
+        //panel:走棋记录面板
         JPanel panel = new JPanel(new BorderLayout(0, 12));
         panel.setPreferredSize(new Dimension(290, 0));
         panel.setBackground(ModernUI.PANEL);
@@ -136,7 +168,44 @@ public final class ChessFrame extends JFrame {
         content.add(scroll, BorderLayout.CENTER);
         panel.add(content, BorderLayout.CENTER);
         panel.add(hint, BorderLayout.SOUTH);
-        return panel;
+        panel.setMinimumSize(new Dimension(0, 0));
+
+        //chartBox：优势图主面板
+        JPanel chartBox = new JPanel(new BorderLayout());
+        chartBox.setMinimumSize(new Dimension(0, 0));
+        chartBox.setPreferredSize(new Dimension(290, 0));
+        chartBox.setBackground(ModernUI.PANEL);
+        chartBox.setBorder(BorderFactory.createCompoundBorder(
+                BorderFactory.createLineBorder(new Color(75, 70, 72)),
+                BorderFactory.createEmptyBorder(16, 15, 15, 15)));
+
+        //head2:顶部文字
+        JLabel head2 = new JLabel("优势线图");
+        head2.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 18));
+        head2.setForeground(CREAM);
+        head2.setOpaque(false);
+        head2.setBorder(BorderFactory.createEmptyBorder(0, 0, 6, 0));
+        chartBox.add(head2, BorderLayout.NORTH);
+
+        //chart：优势图本体
+        Searcher.setChart(chart);
+        ModernUI.scroll(chart);
+        chart.setBorder(null);
+        chart.setOpaque(true);
+        chartBox.add(chart, BorderLayout.CENTER);
+
+        //调整right内panel和chartBox的分配占比
+        GridBagConstraints c = new GridBagConstraints();
+        c.fill = GridBagConstraints.BOTH;
+        c.gridx = 0;
+        c.weightx = 1;
+        c.gridy = 0;
+        c.weighty = 0.65;
+        right.add(panel, c);
+        c.gridy = 1;
+        c.weighty = 0.35;
+        right.add(chartBox, c);
+        return right;
     }
 
     public void addMove(String text) {
@@ -157,6 +226,7 @@ public final class ChessFrame extends JFrame {
         moveModel.addElement(note);
     }
 
+    //修改DS回复文本
     public static void modifyReply(String s, boolean isThinking) {
         if (isThinking) dsReply.setBackground(new Color(96, 96, 96));
         else dsReply.setBackground(CREAM);
@@ -165,32 +235,31 @@ public final class ChessFrame extends JFrame {
 
     //info: 顶部按钮面板
     private JPanel top() {
+        //顶部主面板
         JPanel head = new JPanel(new BorderLayout());
         head.setOpaque(false);
         head.setBorder(BorderFactory.createEmptyBorder(16, 10, 12, 10));
-
+        //子面板
         JPanel box = new JPanel();
         box.setOpaque(false);
         box.setLayout(new BoxLayout(box, BoxLayout.X_AXIS));
 
+        //当前走棋方提示
         lab.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
         lab.setForeground(CREAM);
         lab.setBorder(BorderFactory.createEmptyBorder(7, 14, 7, 14));
         lab.setPreferredSize(new Dimension(126, 29));//文字长短不跳动
         lab.setAlignmentY(Component.CENTER_ALIGNMENT);
+        box.add(lab);
+        box.add(Box.createHorizontalStrut(10));
 
+        //当前双方身份
         playersLab.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14));
         playersLab.setForeground(ModernUI.ACCENT);
         playersLab.setBorder(BorderFactory.createEmptyBorder(6, 2, 6, 2));
 
-        btn.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
-        btn.setForeground(CREAM);
-        btn.setFocusPainted(false);
-        btn.setContentAreaFilled(false);
-        btn.setOpaque(false);
-        btn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        btn.setBorder(BorderFactory.createEmptyBorder(5, 15, 5, 15));
-        btn.setAlignmentY(Component.CENTER_ALIGNMENT);
+        //重新开始按钮
+        setButton(btn, 13, CREAM, false, false, 5, 15, 5, 15);
         btn.addMouseListener(new MouseAdapter() {
             @Override
             public void mouseEntered(MouseEvent e) {
@@ -206,17 +275,9 @@ public final class ChessFrame extends JFrame {
             if (act != null) act.run();
         });
 
-        box.add(lab);
-        box.add(Box.createHorizontalStrut(10));
 
-        agentBtn.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
-        agentBtn.setForeground(CREAM);
-        agentBtn.setFocusPainted(false);
-        agentBtn.setContentAreaFilled(false);
-        agentBtn.setOpaque(false);
-        agentBtn.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        agentBtn.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
-        agentBtn.setAlignmentY(Component.CENTER_ALIGNMENT);
+        //重新请求按钮
+        setButton(agentBtn, 13, CREAM, false, false, 5, 11, 5, 11);
         agentBtn.setVisible(false);
         agentBtn.addActionListener(e -> {
             if (agentAct != null) agentAct.run();
@@ -224,17 +285,11 @@ public final class ChessFrame extends JFrame {
         box.add(agentBtn);
         box.add(Box.createHorizontalStrut(8));
 
+        //存档与读档
         JButton[] archiveButtons = {saveBtn, loadBtn};
         for (int i = 0; i < archiveButtons.length; i++) {
             JButton archive = archiveButtons[i];
-            archive.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
-            archive.setForeground(CREAM);
-            archive.setFocusPainted(false);
-            archive.setContentAreaFilled(false);
-            archive.setOpaque(false);
-            archive.setCursor(new Cursor(Cursor.HAND_CURSOR));
-            archive.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
-            archive.setAlignmentY(Component.CENTER_ALIGNMENT);
+            setButton(archive, 13, CREAM, false, false, 5, 11, 5, 11);
             archive.addMouseListener(new MouseAdapter() {
                 @Override
                 public void mouseEntered(MouseEvent e) {
@@ -256,19 +311,12 @@ public final class ChessFrame extends JFrame {
             if (loadAct != null) loadAct.run();
         });
 
-        // 认输 / 和棋
+        //认输与和棋按钮
         String[] ns = {"认输", "和棋"};
         for (int i = 0; i < ns.length; i++) {
             final JButton bt = ModernUI.button(ns[i], false);
             final int k = i;
-            bt.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
-            bt.setForeground(CREAM);
-            bt.setFocusPainted(false);
-            bt.setContentAreaFilled(false);
-            bt.setOpaque(false);
-            bt.setCursor(new Cursor(Cursor.HAND_CURSOR));
-            bt.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
-            bt.setAlignmentY(Component.CENTER_ALIGNMENT);
+            setButton(bt, 13, CREAM, false, false, 5, 11, 5, 11);
             bt.addActionListener(e -> ask(k));
             bt.addMouseListener(new MouseAdapter() {
                 @Override
@@ -292,10 +340,12 @@ public final class ChessFrame extends JFrame {
 
     //info: DS对局专有面板
     private JPanel subTop() {
+        //主体面板：subRow
         JPanel subRow = new JPanel(new BorderLayout());
         subRow.setOpaque(false);
         subRow.setBorder(BorderFactory.createEmptyBorder(0, 8, 8, 44));
 
+        //左右子面板，分别存储DS回复和配置按钮
         JPanel Rbox = new JPanel();
         JPanel Lbox = new JPanel();
         Rbox.setOpaque(false);
@@ -303,13 +353,14 @@ public final class ChessFrame extends JFrame {
         Rbox.setLayout(new BoxLayout(Rbox, BoxLayout.X_AXIS));
         Lbox.setLayout(new BoxLayout(Lbox, BoxLayout.X_AXIS));
 
+
+        //1.DS头像
         var url = ChessFrame.class.getResource("/images/DSicon.png");
         ImageIcon dsicon = new ImageIcon(url);
         Image scaled = dsicon.getImage().getScaledInstance(36, 36, Image.SCALE_SMOOTH);
         dsIcon = new JLabel(new ImageIcon(scaled));
 
-        Lbox.add(dsIcon, BorderLayout.WEST);
-
+        //2.DS回复文本框
         dsReply.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 18));
         dsReply.setFont(dsReply.getFont().deriveFont(Font.BOLD));
         dsReply.setBackground(CREAM);
@@ -317,38 +368,28 @@ public final class ChessFrame extends JFrame {
         dsReply.setBorder(BorderFactory.createEmptyBorder(7, 14, 7, 14));
         dsReply.setAlignmentY(Component.CENTER_ALIGNMENT);
 
-        Lbox.add(dsReply, BorderLayout.EAST);
-
-        setAPIkey.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
-        setAPIkey.setForeground(CREAM);
-        setAPIkey.setFocusPainted(false);
-        setAPIkey.setContentAreaFilled(false);
-        setAPIkey.setOpaque(false);
-        setAPIkey.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        setAPIkey.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
-        setAPIkey.setAlignmentY(Component.CENTER_ALIGNMENT);
+        //3.APIkey配置按钮
+        setButton(setAPIkey, 13, CREAM, false, false, 5, 11, 5, 11);
         setAPIkey.setVisible(false);
         setAPIkey.addActionListener(e -> {
             if (APIkeyAct != null) APIkeyAct.run();
         });
-        Rbox.add(setAPIkey);
-        Rbox.add(Box.createHorizontalStrut(8));
 
-        setCharacter.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
-        setCharacter.setForeground(CREAM);
-        setCharacter.setFocusPainted(false);
-        setCharacter.setContentAreaFilled(false);
-        setCharacter.setOpaque(false);
-        setCharacter.setCursor(new Cursor(Cursor.HAND_CURSOR));
-        setCharacter.setBorder(BorderFactory.createEmptyBorder(5, 11, 5, 11));
-        setCharacter.setAlignmentY(Component.CENTER_ALIGNMENT);
+        //4.人设配置按钮
+        setButton(setCharacter, 13, CREAM, false, false, 5, 11, 5, 11);
         setCharacter.setVisible(false);
         setCharacter.addActionListener(e -> {
             if (CharAct != null) CharAct.run();
         });
+
+
+        //统一添加所有元件
+        Lbox.add(dsIcon, BorderLayout.WEST);
+        Lbox.add(dsReply, BorderLayout.EAST);
+        Rbox.add(setAPIkey);
+        Rbox.add(Box.createHorizontalStrut(8));
         Rbox.add(setCharacter);
         Rbox.add(Box.createHorizontalStrut(8));
-
         subRow.add(Rbox, BorderLayout.EAST);
         subRow.add(Lbox, BorderLayout.WEST);
 
@@ -363,7 +404,7 @@ public final class ChessFrame extends JFrame {
         lab.repaint();
     }
 
-    // 认输 / 和棋
+    // 认输、和棋 执行
     private void ask(int k) {
         if (bp.res != 0) return;
         String who = bp.b.Redturn ? "红方" : "黑方";
@@ -385,6 +426,7 @@ public final class ChessFrame extends JFrame {
         closeAct = r;
     }
 
+    //对战模式设置
     public void setAgentMode(boolean on) {
         dsIcon.setVisible(on);
         dsReply.setVisible(on);
@@ -417,7 +459,7 @@ public final class ChessFrame extends JFrame {
     }
 
     public void setPlayers(String red, String black) {
-        playersLab.setText("红方：" + red + "  ·  黑方：" + black);
+        playersLab.setText("[红方] " + red + "  vs  [黑方] " + black);
     }
 
     public void setOnSave(Runnable r) {
@@ -431,6 +473,7 @@ public final class ChessFrame extends JFrame {
     static final class RoundLabel extends JLabel {
         private static final long serialVersionUID = 1L;
 
+        //圆角文字标签
         RoundLabel(String s) {
             super(s);
             setOpaque(false);

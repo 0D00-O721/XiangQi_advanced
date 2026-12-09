@@ -260,6 +260,8 @@ public class ChessController extends MouseAdapter {
     }
 
     public void restart() {
+        if (thinking) return;
+        searcher.clearScoreChart();
         b.reset();
         r0 = -1;
         c0 = -1;
@@ -271,10 +273,10 @@ public class ChessController extends MouseAdapter {
     }
 
     public void save(String user) {
-        if (user == null) return;
+        if (user == null || thinking) return;
         try {
             AccountStore.save(user, b, rule60, ateCnt);
-            ModernUI.message(bp, "存档", "棋局已保存。再次存档会覆盖此账户的旧存档。", false);
+            ModernUI.message(bp, "存档", "棋局已保存，再次存档会覆盖此账户的旧存档。", false);
         } catch (Exception e) {
             ModernUI.message(bp, "存档失败", e.getMessage(), true);
         }
@@ -287,17 +289,20 @@ public class ChessController extends MouseAdapter {
             Board saved = save.board;
             for (int r = 0; r < Board.ROWS; r++)
                 for (int c = 0; c < Board.COLS; c++) b.setPieces(r, c, saved.getPieceAt(r, c));
+            searcher.clearScoreChart();
             b.Redturn = saved.Redturn;
             r0 = -1;
             c0 = -1;
             rule60 = save.rulefor60;
             ateCnt = save.ateCnt;
-            searcher.output(rule60);
+            searcher.startChart(rule60);
             bp.resetState();
             bp.state();
             bp.repaint();
             if (loadedMovesAct != null) loadedMovesAct.run();
             ModernUI.message(bp, "读档", "棋局已读取。", false);
+            if (ai && !b.Redturn && bp.res == 0) moveAI();
+            else if (agentMode && !b.Redturn && bp.res == 0) moveAgent();
         } catch (Exception e) {
             ModernUI.message(bp, "读取失败", e.getMessage(), true);
         }

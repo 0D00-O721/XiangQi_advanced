@@ -24,7 +24,7 @@ public class Main {
     }
 
     static void welcome() {
-        JFrame f = new JFrame("中国象棋 · 账户");
+        JFrame f = new JFrame("请登录");
         f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         JPanel p = new JPanel();
         p.setBackground(BG);
@@ -50,7 +50,7 @@ public class Main {
             f.dispose();
             home(null);
         });
-        ModernUI.window(f, p, "中国象棋 · 账户");
+        ModernUI.window(f, p, "请登录");
         f.setSize(520, 390);
         ModernUI.round(f);
         f.setResizable(false);
@@ -183,7 +183,7 @@ public class Main {
         title.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 40));
         title.setForeground(CREAM);
         title.setAlignmentX(Component.CENTER_ALIGNMENT);
-        JLabel sub = new JLabel(user == null ? "游客模式 · 存档不可用" : "当前账户 · " + user);
+        JLabel sub = new JLabel(user == null ? "游客模式 (存档不可用)" : "当前账户 : " + user);
         sub.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 16));
         sub.setForeground(new Color(196, 161, 112));
         sub.setAlignmentX(Component.CENTER_ALIGNMENT);
@@ -193,7 +193,7 @@ public class Main {
         box.add(Box.createVerticalStrut(38));
         JButton pvp = button("双人对弈");
         JButton ai = button("人机对弈");
-        JButton agent = button("DeepSeek 对弈");
+        JButton agent = button("与DeepSeek对弈");
         JComboBox<String> depth = new JComboBox<>(new String[]{"入门 · 难度 1", "简单 · 难度 2", "标准 · 难度 3", "挑战 · 难度 4", "高手 · 难度 5", "大师 · 难度 6", "巅峰 · 难度 7"});
         depth.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 14));
         depth.setForeground(CREAM);
@@ -222,7 +222,7 @@ public class Main {
         box.add(Box.createVerticalStrut(14));
         box.add(agent);
         box.add(Box.createVerticalStrut(28));
-        JLabel note = new JLabel("红方先行 · 搜索算法与 DeepSeek 对战");
+        JLabel note = new JLabel("红方先手");
         note.setFont(new Font("Microsoft YaHei UI", Font.PLAIN, 13));
         note.setForeground(new Color(151, 130, 105));
         note.setAlignmentX(Component.CENTER_ALIGNMENT);
