@@ -74,6 +74,22 @@ public class Board {
         return null;
     }
 
+    //判断是否没有进攻子力
+    public boolean hasAttack() {
+        for (int i = 0; i <= 9; i++) {
+            for (int j = 0; j <= 8; j++) {
+                Piece piece = pieces[i][j];
+                if (piece == null) continue;
+                switch (piece.getName()) {
+                    case "车", "马", "炮", "兵", "卒" -> {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
+    }
+
     //判断将帅是否面对面
     public boolean JiangtoShuai() {
         Point ShuaiPos = getJiangShuai(true);

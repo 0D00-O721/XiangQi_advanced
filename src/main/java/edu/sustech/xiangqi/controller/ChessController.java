@@ -118,7 +118,8 @@ public class ChessController extends MouseAdapter {
                 rule60 = 0;
                 ateCnt++;
             } else rule60++;
-
+            //判断和棋、如果没自动和棋就继续进行游戏
+            checkDraw();
             searcher.output(rule60);
 
             if (ai && bp.res == 0 && !b.Redturn) moveAI();
@@ -132,6 +133,13 @@ public class ChessController extends MouseAdapter {
             else if (movetype == 6) bp.tip("这一步走不了");
             else if (movetype == 2) clear();
         }
+    }
+
+    //检查是否满足自动和棋条件
+    private void checkDraw() {
+        if (bp.res != 0) return;
+        if (rule60 >= 118) bp.end(3, "连续60回合未吃子，本局和棋");
+        else if (!b.hasAttack()) bp.end(3, "双方均无进攻子力，本局和棋");
     }
 
     public void retryAgent() {
@@ -187,6 +195,7 @@ public class ChessController extends MouseAdapter {
                     bp.moveAnim(DSplayer.getPiece(), eat, fr, fc, tr, tc);
                     if (dsmove == 2) bp.end(2, "绝杀");
                     else if (dsmove == 3) bp.end(2, "困毙");
+                    checkDraw();
                     searcher.output(rule60);
                 } catch (Exception e) {
                     ModernUI.message(bp, "DeepSeek 请求失败", "出错了，请尝试重新请求", true);
@@ -247,6 +256,7 @@ public class ChessController extends MouseAdapter {
                 bp.moveAnim(b.getPieceAt(tr, tc), null, fr, fc, tr, tc);
                 if (move == -2) bp.end(2, "绝杀");
                 else if (move == -3) bp.end(2, "困毙");
+                checkDraw();
                 searcher.output(rule60);
             }
         }.execute();
