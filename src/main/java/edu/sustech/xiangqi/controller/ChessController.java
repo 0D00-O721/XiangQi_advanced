@@ -138,8 +138,8 @@ public class ChessController extends MouseAdapter {
     //检查是否满足自动和棋条件
     private void checkDraw() {
         if (bp.res != 0) return;
-        if (rule60 >= 118) bp.end(3, "连续60回合未吃子，本局和棋");
-        else if (!b.hasAttack()) bp.end(3, "双方均无进攻子力，本局和棋");
+        if (rule60 >= 118) bp.end(3, "连续60回合未吃子");
+        else if (!b.hasAttack()) bp.end(3, "双方均无进攻子力");
     }
 
     public void retryAgent() {
