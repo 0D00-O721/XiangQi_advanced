@@ -95,6 +95,38 @@ public class AccountStore {
         public Board board;
         public int ateCnt;
         public int rulefor60;//120步规则
+        public int turns;
+        public String[] steps = new String[11451];
+        public int[] scores = new int[11451];
+
+        public void toSteps(String s) {
+            for (int i = 1; i <= turns; i++) {
+                steps[i] = "";
+                steps[i] += s.charAt((i - 1) * 7);
+                steps[i] += s.charAt((i - 1) * 7 + 1);
+                steps[i] += s.charAt((i - 1) * 7 + 2);
+                steps[i] += s.charAt((i - 1) * 7 + 3);
+                steps[i] += s.charAt((i - 1) * 7 + 4);
+                steps[i] += s.charAt((i - 1) * 7 + 5);
+            }
+        }
+
+        public void toScores(String s) {
+            int cnt = 0;
+            int i = 0;
+            while (cnt < turns) {
+                String score = "";
+                for (int j = i; true; j++) {
+                    score += s.charAt(j);
+                    if (s.charAt(j + 1) == ' ') {
+                        i = j + 2;
+                        break;
+                    }
+                }
+                scores[++cnt] = Integer.parseInt(score);
+            }
+        }
+
     }
 
     private static void haveAccount(String name) throws Exception {
@@ -104,7 +136,7 @@ public class AccountStore {
         throw new Exception("Denied: 账户无权限");
     }
 
-    public static void save(String name, Board board, int rulefor60, int ateCnt) throws Exception {
+    public static void save(String name, Board board, int rulefor60, int ateCnt, int turns, String recordS) throws Exception {
         haveAccount(name);
         if (rulefor60 < 0 || rulefor60 > 120 || ateCnt < 0 || ateCnt > 30) throw new Exception("对局数据无效");
         Files.createDirectories(User_Dir);
@@ -117,6 +149,10 @@ public class AccountStore {
             }
             rows.add(line1);
         }
+        //追加：回合数、每步走法与优势曲线得分值
+        rows.add(String.valueOf(turns));
+        rows.addAll(recordS.lines().toList());
+        //计算哈希后放在头位置
         String mainct = String.join("\n", turn, String.valueOf(rulefor60), String.valueOf(ateCnt), String.join("\n", rows));
         String XQdata = "XQ3|" + turn + "|" + rulefor60 + "|" + ateCnt + "|" + digest(mainct) + "\n" + String.join("\n", rows) + "\n";
         Path finalp = User_Dir.resolve("game_" + name.toLowerCase() + ".xqdata");
@@ -129,7 +165,7 @@ public class AccountStore {
         Path file = User_Dir.resolve("game_" + name.toLowerCase() + ".xqdata");
         if (!Files.exists(file)) throw new Exception("当前账户没有存档");
         List<String> rows = Files.readAllLines(file, StandardCharsets.US_ASCII);
-        if (rows.size() != 11) throw new Exception("存档格式无效或已损坏");
+        if (rows.size() != 14) throw new Exception("存档格式无效或已损坏");
         boolean current = rows.get(0).matches("XQ3\\|[RB]\\|[0-9]{1,3}\\|[0-9]{1,2}\\|[0-9a-f]{64}");
         //boolean old=rows.get(0).matches("XQ1\\|[RB]");
         if (!current/*&& !old*/) throw new Exception("存档格式无效或已损坏");
@@ -178,11 +214,14 @@ public class AccountStore {
         s.board = b;
         s.rulefor60 = sRulefor60;
         s.ateCnt = sAteCnt;
+        s.turns = Integer.parseInt(rows.get(11));
+        s.toSteps(rows.get(12));
+        s.toScores(rows.get(13));
         return s;
     }
 
 
-    private static int tokType(char c) {
+    public static int tokType(char c) {
         c = Character.toUpperCase(c);
         return switch (c) {
             case 'A' -> 0;
@@ -196,7 +235,7 @@ public class AccountStore {
     }
 
 
-    private static char code(Piece p) {
+    public static char code(Piece p) {
         if (p == null) {
             return '.';
         }
@@ -217,6 +256,22 @@ public class AccountStore {
         }
     }
 
+    public static char name(char n) {
+        return switch (n) {
+            case 'A' -> '帅';
+            case 'a' -> '将';
+            case 'B' -> '仕';
+            case 'b' -> '士';
+            case 'C' -> '相';
+            case 'c' -> '象';
+            case 'D', 'd' -> '马';
+            case 'E', 'e' -> '车';
+            case 'F', 'f' -> '炮';
+            case 'P' -> '兵';
+            case 'p' -> '卒';
+            default -> '无';
+        };
+    }
 
     private static Piece piece(char p) throws Exception {
         if (p == '.') return null;

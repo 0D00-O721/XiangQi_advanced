@@ -281,7 +281,7 @@ public class Main {
         Searcher.setMaxDep(dep);
         Searcher.setMaxTime(timeLimit[dep]);
         ChessFrame frame = new ChessFrame(board);
-        ChessController controller = new ChessController(board, frame.getBoardPanel(), searcher);
+        ChessController controller = new ChessController(board, frame.getBoardPanel(), searcher, frame);
         controller.setAI(ai);
         controller.setAgentMode(agent);
         frame.setAgentMode(agent);
@@ -304,7 +304,7 @@ public class Main {
         frame.clearMoves();
         controller.setOnMove(frame::addMove);
         controller.setOnClearMoves(frame::clearMoves);
-        controller.setOnLoadedMoves(() -> frame.clearMoves("从存档载入，历史着法未保存"));
+        controller.setOnLoadedMoves(() -> frame.clearMoves("从存档载入："));
         frame.setOnSave(() -> controller.save(user));
         frame.setOnLoad(() -> controller.load(user));
         frame.getBoardPanel().addMouseListener(controller);

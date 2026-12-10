@@ -32,6 +32,10 @@ public final class ScoreChart extends JScrollPane {
         this.change = 10;
     }
 
+    public int getPoints(int idx) {
+        return points[idx];
+    }
+
     public void addScore(int score) {
         addScore(score, false);
     }

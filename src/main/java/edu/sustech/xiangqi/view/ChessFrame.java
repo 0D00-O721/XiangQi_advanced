@@ -1,5 +1,6 @@
 package edu.sustech.xiangqi.view;
 
+import edu.sustech.xiangqi.AccountStore;
 import edu.sustech.xiangqi.model.Board;
 import edu.sustech.xiangqi.search.Searcher;
 
@@ -35,6 +36,7 @@ public final class ChessFrame extends JFrame {
     //步数显示
     private final DefaultListModel<String> moveModel;
     private final JList<String> moveList;
+    private final String[] moveStep;
     private int moveCount;
     //按钮及行为
     private final JButton btn;
@@ -60,6 +62,7 @@ public final class ChessFrame extends JFrame {
         moveCountLab = new JLabel("0 步");
         moveModel = new DefaultListModel<>();
         moveList = new JList<>(moveModel);
+        moveStep = new String[11451];
         btn = ModernUI.button("重新开始", false);
         agentBtn = ModernUI.button("再次请求AI", false);
         saveBtn = ModernUI.button("存档", false);
@@ -101,8 +104,8 @@ public final class ChessFrame extends JFrame {
         clearMoves();
     }
 
-    public void setScore(int score) {
-        chart.addScore(score);
+    public void setMoveStep(int idx, String s) {
+        this.moveStep[idx] = s;
     }
 
     //info：统一按钮样式设置: 文字颜色、焦点虚线框、是否有背景、上下左右边距
@@ -213,6 +216,44 @@ public final class ChessFrame extends JFrame {
         moveModel.addElement(moveCount + ". " + text);
         moveCountLab.setText(moveCount + " 步");
         moveList.ensureIndexIsVisible(moveModel.getSize() - 1);
+    }
+
+    public void setSavedList(AccountStore.GameSave save) {
+        //先还原优势曲线图
+        for (int i = 1; i <= save.turns; i++) chart.addScore(save.scores[i]);
+        //然后还原走法记录
+        boolean isRed = true;
+        for (int i = 1; i <= save.turns; i++) {
+            String s = save.steps[i];
+            setMoveStep(i, s);
+            char moved = AccountStore.name(s.charAt(0));
+            char ate = AccountStore.name(s.charAt(1));
+            String side = isRed ? "红方" : "黑方";
+            isRed = !isRed;
+            int fr = (s.charAt(2) - '0' + 1);
+            int fc = (s.charAt(3) - '0' + 1);
+            int tr = (s.charAt(4) - '0' + 1);
+            int tc = (s.charAt(5) - '0' + 1);
+            String text = side + "  " + moved + "  (" + fr + "," + fc + ") → (" + tr + "," + tc + ")";
+            if (ate != '无') text += "  吃" + ate;
+            addMove(text);
+        }
+    }
+
+    public String getRecordS() {
+        String recordS = "";
+        //先转译走法记录里面的走法
+        for (int i = 1; i <= moveCount; i++) {
+            recordS += moveStep[i];
+            recordS += " ";
+        }
+        recordS += "\n";
+        //再提取每一步的评估分值
+        for (int i = 1; i <= moveCount; i++) {
+            recordS += String.format("%d ", chart.getPoints(i));
+        }
+        recordS += "\n";
+        return recordS;
     }
 
     public void clearMoves() {

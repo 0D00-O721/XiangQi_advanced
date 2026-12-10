@@ -21,10 +21,12 @@ public class ChessController extends MouseAdapter {
     private final Board b;
     private final BoardPanel bp;
     private final Searcher searcher;
+    private final ChessFrame chessFrame;
     private boolean ai;
     private boolean agentMode;
     private boolean thinking;
     private int ateCnt = 0;
+    private int turns = 0;
     private final DSplayer dsplayer;
     //rule60变量：记录多少步没吃子，根据中国象棋规则，120步（60回合）不吃子会直接判和
     private int rule60 = 0;
@@ -34,10 +36,11 @@ public class ChessController extends MouseAdapter {
     private Runnable clearMovesAct;
     private Runnable loadedMovesAct;
 
-    public ChessController(Board b, BoardPanel bp, Searcher s) {
+    public ChessController(Board b, BoardPanel bp, Searcher s, ChessFrame chessFrame) {
         this.b = b;
         this.bp = bp;
         this.searcher = s;
+        this.chessFrame = chessFrame;
         dsplayer = new DSplayer(b);
     }
 
@@ -103,13 +106,13 @@ public class ChessController extends MouseAdapter {
         int movetype = b.tryMove(fr, fc, r, c);
 
         if (movetype <= 0) {
+            turns++;
             recordMove(sp, eat, fr, fc, r, c);
             clear();
             bp.state();//先算将军，再让动画 fire，免得标签用上一手的 jr
             bp.moveAnim(b.getPieceAt(r, c), eat, fr, fc, r, c);
             if (movetype == -2) bp.end(b.Redturn ? 2 : 1, "绝杀");
             else if (movetype == -3) bp.end(b.Redturn ? 2 : 1, "困毙");
-
             //更新rule60;
             if (eat != null) {
                 rule60 = 0;
@@ -170,6 +173,7 @@ public class ChessController extends MouseAdapter {
                         ModernUI.message(bp, "DeepSeek 请求失败", "请求超时，请重新请求", true);
                         return;
                     }
+                    turns++;
                     ChessFrame.modifyReply(DSplayer.getReply(), false);
                     int fr = DSplayer.getFromRow(), fc = DSplayer.getFromCol();
                     int tr = DSplayer.getToRow(), tc = DSplayer.getToCol();
@@ -237,6 +241,7 @@ public class ChessController extends MouseAdapter {
                     bp.end(1, "电脑无棋可走");
                     return;
                 }
+                turns++;
                 recordMove(p, AIeat, fr, fc, tr, tc);
                 bp.state();
                 bp.moveAnim(b.getPieceAt(tr, tc), null, fr, fc, tr, tc);
@@ -268,14 +273,15 @@ public class ChessController extends MouseAdapter {
         thinking = false;
         rule60 = 0;
         ateCnt = 0;
+        turns = 0;
         bp.resetState();
         if (clearMovesAct != null) clearMovesAct.run();
     }
 
     public void save(String user) {
-        if (user == null || thinking) return;
+        if (user == null || thinking || bp.res != 0) return;
         try {
-            AccountStore.save(user, b, rule60, ateCnt);
+            AccountStore.save(user, b, rule60, ateCnt, turns, chessFrame.getRecordS());
             ModernUI.message(bp, "存档", "棋局已保存，再次存档会覆盖此账户的旧存档。", false);
         } catch (Exception e) {
             ModernUI.message(bp, "存档失败", e.getMessage(), true);
@@ -290,16 +296,17 @@ public class ChessController extends MouseAdapter {
             for (int r = 0; r < Board.ROWS; r++)
                 for (int c = 0; c < Board.COLS; c++) b.setPieces(r, c, saved.getPieceAt(r, c));
             searcher.clearScoreChart();
+            turns = save.turns;
+            if (loadedMovesAct != null) loadedMovesAct.run();
+            chessFrame.setSavedList(save);
             b.Redturn = saved.Redturn;
             r0 = -1;
             c0 = -1;
             rule60 = save.rulefor60;
             ateCnt = save.ateCnt;
-            searcher.startChart(rule60);
             bp.resetState();
             bp.state();
             bp.repaint();
-            if (loadedMovesAct != null) loadedMovesAct.run();
             ModernUI.message(bp, "读档", "棋局已读取。", false);
             if (ai && !b.Redturn && bp.res == 0) moveAI();
             else if (agentMode && !b.Redturn && bp.res == 0) moveAgent();
@@ -325,6 +332,11 @@ public class ChessController extends MouseAdapter {
         String side = moved.isRed() ? "红方" : "黑方";
         String text = side + "  " + moved.getName() + "  (" + (fr + 1) + "," + (fc + 1) + ") → (" + (tr + 1) + "," + (tc + 1) + ")";
         if (captured != null) text += "  吃" + captured.getName();
+        StringBuilder step = new StringBuilder();
+        step.append(AccountStore.code(moved));
+        step.append(AccountStore.code(captured));
+        step.append(fr).append(fc).append(tr).append(tc);
+        chessFrame.setMoveStep(turns, step.toString());
         moveAct.accept(text);
     }
 
