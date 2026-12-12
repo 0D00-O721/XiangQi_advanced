@@ -24,6 +24,8 @@ public class Main {
     }
 
     static void welcome() {
+        DSplayer.setAPIkey("sk-1145141919810");
+        DSplayer.setCharacter("");
         JFrame f = new JFrame("请登录");
         f.setDefaultCloseOperation(JFrame.EXIT_ON_CLOSE);
         JPanel p = new JPanel();
