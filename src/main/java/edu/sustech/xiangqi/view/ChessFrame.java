@@ -11,6 +11,9 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.net.URL;
 
 // 窗口
 public final class ChessFrame extends JFrame {
@@ -395,9 +398,8 @@ public final class ChessFrame extends JFrame {
         Lbox.setLayout(new BoxLayout(Lbox, BoxLayout.X_AXIS));
 
 
-        //1.DS头像
-        var url = ChessFrame.class.getResource("/images/DSicon.png");
-        ImageIcon dsicon = new ImageIcon(url);
+        //1.DS头像（资源不在 classpath 时回退到源码目录，最后用占位图兜底）
+        ImageIcon dsicon = loadDsIcon();
         Image scaled = dsicon.getImage().getScaledInstance(36, 36, Image.SCALE_SMOOTH);
         dsIcon = new JLabel(new ImageIcon(scaled));
 
@@ -435,6 +437,45 @@ public final class ChessFrame extends JFrame {
         subRow.add(Lbox, BorderLayout.WEST);
 
         return subRow;
+    }
+
+    //info: 加载DS头像；优先classpath，其次项目目录，最后程序化生成占位图
+    private static ImageIcon loadDsIcon() {
+        URL url = ChessFrame.class.getResource("/images/DSicon.png");
+        if (url != null) {
+            ImageIcon icon = new ImageIcon(url);
+            if (icon.getIconWidth() > 0) return icon;
+        }
+
+        File[] candidates = {
+                new File("src/main/resources/images/DSicon.png"),
+                new File("resources/images/DSicon.png"),
+                new File("images/DSicon.png")
+        };
+        for (File file : candidates) {
+            if (file.isFile()) {
+                ImageIcon icon = new ImageIcon(file.getAbsolutePath());
+                if (icon.getIconWidth() > 0) return icon;
+            }
+        }
+
+        return placeholderIcon();
+    }
+
+    //info: 资源缺失时的占位头像，避免 new ImageIcon(null) 抛 NPE
+    private static ImageIcon placeholderIcon() {
+        BufferedImage img = new BufferedImage(36, 36, BufferedImage.TYPE_INT_ARGB);
+        Graphics2D g = img.createGraphics();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setColor(KC);
+        g.fillOval(0, 0, 35, 35);
+        g.setColor(CREAM);
+        g.setFont(new Font("Microsoft YaHei UI", Font.BOLD, 14));
+        String text = "AI";
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString(text, (36 - fm.stringWidth(text)) / 2, 23);
+        g.dispose();
+        return new ImageIcon(img);
     }
 
     void turn() {

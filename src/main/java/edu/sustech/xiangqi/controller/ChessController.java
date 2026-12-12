@@ -87,7 +87,7 @@ public class ChessController extends MouseAdapter {
             // 只能选轮到的一方，而且得有真能走的步
             if (cp != null && cp.isRed() == b.Redturn) {
                 if (b.canSel(r, c)) pick(r, c);
-                else boardp.tip(boardp.isJiangjun(boardp.Redturn) ? "这步救不了将" : "这子无处可走");
+                else boardp.tip(b.isJiangjun(b.Redturn) ? "这步救不了将" : "这子无处可走");
             }
             return;
         }
@@ -111,8 +111,8 @@ public class ChessController extends MouseAdapter {
             clear();
             boardp.state();//先算将军，再让动画 fire，免得标签用上一手的 jr
             boardp.moveAnim(b.getPieceAt(r, c), eat, fr, fc, r, c);
-            if (movetype == -2) boardp.end(boardp.Redturn ? 2 : 1, "绝杀");
-            else if (movetype == -3) boardp.end(boardp.Redturn ? 2 : 1, "困毙");
+            if (movetype == -2) boardp.end(b.Redturn ? 2 : 1, "绝杀");
+            else if (movetype == -3) boardp.end(b.Redturn ? 2 : 1, "困毙");
             //更新rule60;
             if (eat != null) {
                 rule60 = 0;
