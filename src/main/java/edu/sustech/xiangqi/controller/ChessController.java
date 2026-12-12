@@ -19,7 +19,7 @@ import java.util.function.Consumer;
 // 鼠标点击和悬停
 public class ChessController extends MouseAdapter {
     private final Board b;
-    private final BoardPanel bp;
+    private final BoardPanel boardp;
     private final Searcher searcher;
     private final ChessFrame chessFrame;
     private boolean ai;
@@ -36,9 +36,9 @@ public class ChessController extends MouseAdapter {
     private Runnable clearMovesAct;
     private Runnable loadedMovesAct;
 
-    public ChessController(Board b, BoardPanel bp, Searcher s, ChessFrame chessFrame) {
+    public ChessController(Board b, BoardPanel boardp, Searcher s, ChessFrame chessFrame) {
         this.b = b;
-        this.bp = bp;
+        this.boardp = boardp;
         this.searcher = s;
         this.chessFrame = chessFrame;
         dsplayer = new DSplayer(b);
@@ -56,26 +56,26 @@ public class ChessController extends MouseAdapter {
     public void mouseClicked(MouseEvent e) {
         if (thinking) return;
         if (!SwingUtilities.isLeftMouseButton(e)) return;
-        Point p = bp.at(e.getX(), e.getY());
+        Point p = boardp.at(e.getX(), e.getY());
         if (p != null) click(p.y, p.x);
     }
 
     @Override
     public void mouseMoved(MouseEvent e) {
         if (thinking) return;
-        Point p = bp.at(e.getX(), e.getY());
-        if (p == null) bp.hv(-1, -1);
-        else bp.hv(p.y, p.x);
+        Point p = boardp.at(e.getX(), e.getY());
+        if (p == null) boardp.hv(-1, -1);
+        else boardp.hv(p.y, p.x);
     }
 
     @Override
     public void mouseExited(MouseEvent e) {
         if (thinking) return;
-        bp.hv(-1, -1);
+        boardp.hv(-1, -1);
     }
 
     private void click(int r, int c) {
-        if (bp.res != 0 || thinking || ((ai || agentMode) && !b.Redturn)) return;//已经下完了，谁也别点
+        if (boardp.res != 0 || thinking || ((ai || agentMode) && !b.Redturn)) return;//已经下完了，谁也别点
 
         if (r == r0 && c == c0) {
             clear();
@@ -87,7 +87,7 @@ public class ChessController extends MouseAdapter {
             // 只能选轮到的一方，而且得有真能走的步
             if (cp != null && cp.isRed() == b.Redturn) {
                 if (b.canSel(r, c)) pick(r, c);
-                else bp.tip(b.isJiangjun(b.Redturn) ? "这步救不了将" : "这子无处可走");
+                else boardp.tip(boardp.isJiangjun(boardp.Redturn) ? "这步救不了将" : "这子无处可走");
             }
             return;
         }
@@ -95,7 +95,7 @@ public class ChessController extends MouseAdapter {
         Piece sp = b.getPieceAt(r0, c0);
         if (cp != null && sp != null && cp.isRed() == sp.isRed() && cp.isRed() == b.Redturn) {
             if (b.canSel(r, c)) pick(r, c);
-            else bp.tip("这子无处可走");
+            else boardp.tip("这子无处可走");
             return;
         }
 
@@ -109,10 +109,10 @@ public class ChessController extends MouseAdapter {
             turns++;
             recordMove(sp, eat, fr, fc, r, c);
             clear();
-            bp.state();//先算将军，再让动画 fire，免得标签用上一手的 jr
-            bp.moveAnim(b.getPieceAt(r, c), eat, fr, fc, r, c);
-            if (movetype == -2) bp.end(b.Redturn ? 2 : 1, "绝杀");
-            else if (movetype == -3) bp.end(b.Redturn ? 2 : 1, "困毙");
+            boardp.state();//先算将军，再让动画 fire，免得标签用上一手的 jr
+            boardp.moveAnim(b.getPieceAt(r, c), eat, fr, fc, r, c);
+            if (movetype == -2) boardp.end(boardp.Redturn ? 2 : 1, "绝杀");
+            else if (movetype == -3) boardp.end(boardp.Redturn ? 2 : 1, "困毙");
             //更新rule60;
             if (eat != null) {
                 rule60 = 0;
@@ -122,33 +122,33 @@ public class ChessController extends MouseAdapter {
             checkDraw();
             searcher.output(rule60);
 
-            if (ai && bp.res == 0 && !b.Redturn) moveAI();
-            else if (agentMode && bp.res == 0 && !b.Redturn) moveAgent();
+            if (ai && boardp.res == 0 && !b.Redturn) moveAI();
+            else if (agentMode && boardp.res == 0 && !b.Redturn) moveAgent();
         } else {
             //走不了就说清楚为什么
-            if (movetype == 7) bp.tip("不能飞将");
-            else if (movetype == 8) bp.tip("不能送将");
-            else if (movetype == 5) bp.tip("不能吃自己的子");
-            else if (movetype == 4) bp.tip("还没轮到你");
-            else if (movetype == 6) bp.tip("这一步走不了");
+            if (movetype == 7) boardp.tip("不能飞将");
+            else if (movetype == 8) boardp.tip("不能送将");
+            else if (movetype == 5) boardp.tip("不能吃自己的子");
+            else if (movetype == 4) boardp.tip("还没轮到你");
+            else if (movetype == 6) boardp.tip("这一步走不了");
             else if (movetype == 2) clear();
         }
     }
 
     //检查是否满足自动和棋条件
     private void checkDraw() {
-        if (bp.res != 0) return;
-        if (rule60 >= 118) bp.end(3, "连续60回合未吃子");
-        else if (!b.hasAttack()) bp.end(3, "双方均无进攻子力");
+        if (boardp.res != 0) return;
+        if (rule60 >= 118) boardp.end(3, "连续60回合未吃子");
+        else if (!b.hasAttack()) boardp.end(3, "双方均无进攻子力");
     }
 
     public void retryAgent() {
-        if (agentMode && !thinking && bp.res == 0 && !b.Redturn) moveAgent();
+        if (agentMode && !thinking && boardp.res == 0 && !b.Redturn) moveAgent();
     }
 
     private void moveAgent() {
         thinking = true;
-        bp.tip("正在请求 DeepSeek…");
+        boardp.tip("正在请求 DeepSeek…");
         new SwingWorker<Void, Void>() {
             int dsmove = 0;
 
@@ -158,7 +158,7 @@ public class ChessController extends MouseAdapter {
                     Thread.sleep(190);
                 } catch (Exception e) {
                 }
-                bp.setThinking(true);
+                boardp.setThinking(true);
                 ChessFrame.modifyReply("*思考中……", true);
                 try {
                     Thread.sleep(20);
@@ -171,14 +171,14 @@ public class ChessController extends MouseAdapter {
             @Override
             protected void done() {
                 thinking = false;
-                bp.setThinking(false);
+                boardp.setThinking(false);
                 try {
                     if (dsmove == -1) {
-                        ModernUI.message(bp, "DeepSeek 配置", "APIkey异常，请重新设置APIkey后再请求", true);
+                        ModernUI.message(boardp, "DeepSeek 配置", "APIkey异常，请重新设置APIkey后再请求", true);
                         return;
                     }
                     if (dsmove == -2) {
-                        ModernUI.message(bp, "DeepSeek 请求失败", "请求超时，请重新请求", true);
+                        ModernUI.message(boardp, "DeepSeek 请求失败", "请求超时，请重新请求", true);
                         return;
                     }
                     turns++;
@@ -191,14 +191,14 @@ public class ChessController extends MouseAdapter {
                         rule60 = 0;
                         ateCnt++;
                     } else rule60++;
-                    bp.state();
-                    bp.moveAnim(DSplayer.getPiece(), eat, fr, fc, tr, tc);
-                    if (dsmove == 2) bp.end(2, "绝杀");
-                    else if (dsmove == 3) bp.end(2, "困毙");
+                    boardp.state();
+                    boardp.moveAnim(DSplayer.getPiece(), eat, fr, fc, tr, tc);
+                    if (dsmove == 2) boardp.end(2, "绝杀");
+                    else if (dsmove == 3) boardp.end(2, "困毙");
                     checkDraw();
                     searcher.output(rule60);
                 } catch (Exception e) {
-                    ModernUI.message(bp, "DeepSeek 请求失败", "出错了，请尝试重新请求", true);
+                    ModernUI.message(boardp, "DeepSeek 请求失败", "出错了，请尝试重新请求", true);
                 }
             }
         }.execute();
@@ -206,7 +206,7 @@ public class ChessController extends MouseAdapter {
 
     private void moveAI() {
         thinking = true;
-        bp.tip("电脑思考中…");
+        boardp.tip("电脑思考中…");
         new SwingWorker<Void, Void>() {
             @Override
             protected Void doInBackground() {
@@ -214,7 +214,7 @@ public class ChessController extends MouseAdapter {
                     Thread.sleep(190);
                 } catch (Exception e) {
                 }
-                bp.setThinking(true);
+                boardp.setThinking(true);
                 try {
                     Thread.sleep(20);
                 } catch (Exception e) {
@@ -230,7 +230,7 @@ public class ChessController extends MouseAdapter {
             @Override
             protected void done() {
                 thinking = false;
-                bp.setThinking(false);
+                boardp.setThinking(false);
                 int fr = searcher.getFromRow(), fc = searcher.getFromCol();
                 int tr = searcher.getToRow(), tc = searcher.getToCol();
                 Piece p = b.getPieceAt(fr, fc);
@@ -242,20 +242,20 @@ public class ChessController extends MouseAdapter {
                 } else rule60++;
 
                 if (p == null || p.isRed()) {
-                    bp.end(1, "电脑无棋可走");
+                    boardp.end(1, "电脑无棋可走");
                     return;
                 }
                 int move = b.tryMove(fr, fc, tr, tc);
                 if (move > 0) {
-                    bp.end(1, "电脑无棋可走");
+                    boardp.end(1, "电脑无棋可走");
                     return;
                 }
                 turns++;
                 recordMove(p, AIeat, fr, fc, tr, tc);
-                bp.state();
-                bp.moveAnim(b.getPieceAt(tr, tc), null, fr, fc, tr, tc);
-                if (move == -2) bp.end(2, "绝杀");
-                else if (move == -3) bp.end(2, "困毙");
+                boardp.state();
+                boardp.moveAnim(b.getPieceAt(tr, tc), null, fr, fc, tr, tc);
+                if (move == -2) boardp.end(2, "绝杀");
+                else if (move == -3) boardp.end(2, "困毙");
                 checkDraw();
                 searcher.output(rule60);
             }
@@ -265,13 +265,13 @@ public class ChessController extends MouseAdapter {
     private void pick(int r, int c) {
         r0 = r;
         c0 = c;
-        bp.sel(r, c);
+        boardp.sel(r, c);
     }
 
     private void clear() {
         r0 = -1;
         c0 = -1;
-        bp.sel(-1, -1);
+        boardp.sel(-1, -1);
     }
 
     public void restart() {
@@ -284,17 +284,17 @@ public class ChessController extends MouseAdapter {
         rule60 = 0;
         ateCnt = 0;
         turns = 0;
-        bp.resetState();
+        boardp.resetState();
         if (clearMovesAct != null) clearMovesAct.run();
     }
 
     public void save(String user) {
-        if (user == null || thinking || bp.res != 0) return;
+        if (user == null || thinking || boardp.res != 0) return;
         try {
             AccountStore.save(user, b, rule60, ateCnt, turns, chessFrame.getRecordS());
-            ModernUI.message(bp, "存档", "棋局已保存，再次存档会覆盖此账户的旧存档。", false);
+            ModernUI.message(boardp, "存档", "棋局已保存，再次存档会覆盖此账户的旧存档。", false);
         } catch (Exception e) {
-            ModernUI.message(bp, "存档失败", e.getMessage(), true);
+            ModernUI.message(boardp, "存档失败", e.getMessage(), true);
         }
     }
 
@@ -314,14 +314,14 @@ public class ChessController extends MouseAdapter {
             c0 = -1;
             rule60 = save.rulefor60;
             ateCnt = save.ateCnt;
-            bp.resetState();
-            bp.state();
-            bp.repaint();
-            ModernUI.message(bp, "读档", "棋局已读取。", false);
-            if (ai && !b.Redturn && bp.res == 0) moveAI();
-            else if (agentMode && !b.Redturn && bp.res == 0) moveAgent();
+            boardp.resetState();
+            boardp.state();
+            boardp.repaint();
+            ModernUI.message(boardp, "读档", "棋局已读取。", false);
+            if (ai && !b.Redturn && boardp.res == 0) moveAI();
+            else if (agentMode && !b.Redturn && boardp.res == 0) moveAgent();
         } catch (Exception e) {
-            ModernUI.message(bp, "读取失败", e.getMessage(), true);
+            ModernUI.message(boardp, "读取失败", e.getMessage(), true);
         }
     }
 
