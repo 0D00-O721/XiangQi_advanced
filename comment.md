@@ -4,9 +4,11 @@
 
 ### Third-Party Libraries and Frameworks
 
-- 在“优势评估”计算具体分值的类中，使用了github的C++项目Pikafish-HCE的评估逻辑和部分参数。具体使用：评估逻辑、棋子的静态子力表、机动性加分表、子力配合加分表、阶段混合公式、rule60衰减公式。
+- (1)在“优势评估”计算具体分值的类中，使用了github的C++项目Pikafish-HCE的评估逻辑和部分参数。具体使用：评估逻辑、棋子的静态子力表、机动性加分表、子力配合加分表、阶段混合公式、rule60衰减公式。
 - 该部分代码由小组成员手写，仅使用了项目内的逻辑和数据。
   项目仓库：https://github.com/skystarspython/Pikafish-HCE
+- (2)在“DeepSeek对战模式”中，每次走棋会调用DeepSeek大语言模型对话官网url，用于发送请求、截取回复。
+- url：https://api.deepseek.com/chat/completions
 
 ### AI-Assisted Code
 
